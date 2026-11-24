@@ -2,22 +2,15 @@
 
 #include <curl/curl.h>
 
-#include <stdexcept>
-
 #include <CLI/CLI.hpp>
-#include <glaze/glaze.hpp>
+#include "core/json.h"
 
 namespace app {
 
 std::string CurlVersion() { return curl_version(); }
 
 std::string JsonRoundTrip(const std::string& text) {
-  glz::generic value;  // a JSON value whose shape is not known in advance
-  const auto error = glz::read_json(value, text);
-  if (error) throw std::runtime_error(glz::format_error(error, text));
-  const auto written = glz::write_json(value);
-  if (!written) throw std::runtime_error("cannot write the JSON value");
-  return *written;
+  return core::json::Dump(core::json::Parse(text));
 }
 
 std::string NameFromArgs(const std::vector<std::string>& args) {

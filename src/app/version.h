@@ -1,3 +1,3 @@
 #pragma once
 
-#define COMFYSTUDY_VERSION "0.7"
+#define COMFYSTUDY_VERSION "1.1"

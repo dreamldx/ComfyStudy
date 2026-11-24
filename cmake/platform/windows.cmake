@@ -17,6 +17,8 @@ find_package(CURL CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)
+find_package(httplib CONFIG REQUIRED)  # only the tests use it: a small HTTP server on the loopback
+find_package(boost_asio CONFIG REQUIRED)  # the event loop and coroutines (header only)
 
 # Sources and system libraries that exist on Windows only.
 set(COMFYSTUDY_PLATFORM_SOURCES dll_info.cpp)  # relative to src/app, where the program is built

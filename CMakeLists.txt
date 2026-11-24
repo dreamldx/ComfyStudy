@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(ComfyStudy VERSION 0.7.0 LANGUAGES CXX)
+project(ComfyStudy VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,11 +24,19 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 add_library(comfystudy_options INTERFACE)
 target_compile_options(comfystudy_options INTERFACE ${COMFYSTUDY_COMPILE_OPTIONS})
 
+# Boost.Asio: the event loop and coroutines. _WIN32_WINNT selects the Windows 10 API; the old
+# interfaces that Asio has since replaced are switched off.
+add_library(comfystudy_asio INTERFACE)
+target_link_libraries(comfystudy_asio INTERFACE Boost::asio)
+target_compile_definitions(comfystudy_asio INTERFACE _WIN32_WINNT=0x0A00 BOOST_ASIO_NO_DEPRECATED)
+
 # The program is split into modules. A module is a directory under src/ with its own
 # CMakeLists.txt and its own static library, comfystudy_<module>; it links the modules it uses and
 # nothing else, so what depends on what is written down where CMake checks it. Tests link the
 # module they test. The modules are listed in the order of their dependencies: each comes after the ones it uses.
 add_subdirectory(src/core)
+add_subdirectory(src/network)
+add_subdirectory(src/llm)
 add_subdirectory(src/app)
 
 # Targets that exist on one system only (defined by the platform file, now that the program exists).

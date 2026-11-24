@@ -14,5 +14,11 @@ add_comfystudy_test(test_deps app)
 add_comfystudy_test(test_logging app)
 add_comfystudy_test(test_options app)
 add_comfystudy_test(test_config core)
+add_comfystudy_test(test_llm_wire llm)
+add_comfystudy_test(test_transport network)
+add_comfystudy_test(test_llm_client llm)
+# These two start a small HTTP server on the loopback interface.
+target_link_libraries(test_transport PRIVATE httplib::httplib)
+target_link_libraries(test_llm_client PRIVATE httplib::httplib)
 # Tests that exist on one system only are registered by the platform file.
 comfystudy_platform_tests()
