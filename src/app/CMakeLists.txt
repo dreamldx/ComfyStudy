@@ -5,7 +5,7 @@ add_library(comfystudy_app STATIC
 
 # What this module uses. PUBLIC: whatever links this module gets these too.
 target_link_libraries(comfystudy_app PUBLIC
-  comfystudy_core comfystudy_network comfystudy_llm comfystudy_asio CURL::libcurl spdlog::spdlog fmt::fmt CLI11::CLI11 ${COMFYSTUDY_PLATFORM_LIBRARIES})
+  comfystudy_core comfystudy_network comfystudy_llm comfystudy_agent comfystudy_asio CURL::libcurl spdlog::spdlog fmt::fmt CLI11::CLI11 ${COMFYSTUDY_PLATFORM_LIBRARIES})
 
 # The program itself.
 add_executable(comfystudy main.cpp)
