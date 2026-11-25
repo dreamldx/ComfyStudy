@@ -50,14 +50,20 @@ inline core::json::Value TokenCounts(const llm::Reply& reply, const char* input,
 }
 
 inline std::string ChatBody(const llm::Reply& reply) {
-    const std::string text = reply.Text();
+  const std::string text = reply.Text();
   core::json::Value message = {{"role", "assistant"}, {"content", text.empty() ? core::json::Value{} : core::json::Value(text)}};
+  core::json::Value calls = core::json::Array();
+  for (const llm::ToolCallBlock* call : reply.ToolCalls()) {
+    const std::string arguments = call->arguments_text.empty() ? core::json::Dump(call->arguments) : call->arguments_text;
+    core::json::Push(calls, {{"id", call->id}, {"type", "function"}, {"function", {{"name", call->name}, {"arguments", arguments}}}});
+  }
+  if (!calls.get_array().empty()) message["tool_calls"] = calls;
   return core::json::Dump(core::json::Value{{"choices", core::json::Array({{{"message", message}, {"finish_reason", reply.stop_reason}}})},
               {"usage", TokenCounts(reply, "prompt_tokens", "completion_tokens")}});
 }
 
 inline std::string ResponsesBody(const llm::Reply& reply) {
-    core::json::Value output = core::json::Array();
+  core::json::Value output = core::json::Array();
   for (const llm::Block& block : reply.message.blocks) {
     if (const auto* reasoning = std::get_if<llm::ReasoningBlock>(&block)) {
       if (reasoning->origin == llm::Protocol::kOpenAIResponses) core::json::Push(output, reasoning->payload);
@@ -65,6 +71,13 @@ inline std::string ResponsesBody(const llm::Reply& reply) {
       core::json::Push(output, {{"type", "message"},
                         {"role", "assistant"},
                         {"content", core::json::Array({{{"type", "output_text"}, {"text", text->text}}})}});
+    } else if (const auto* call = std::get_if<llm::ToolCallBlock>(&block)) {
+      const std::string arguments = call->arguments_text.empty() ? core::json::Dump(call->arguments) : call->arguments_text;
+      core::json::Push(output, {{"type", "function_call"},
+                        {"id", call->item_id.empty() ? "fc_" + call->id : call->item_id},
+                        {"call_id", call->id},
+                        {"name", call->name},
+                        {"arguments", arguments}});
     }
   }
   core::json::Value body = {{"output", output}, {"usage", TokenCounts(reply, "input_tokens", "output_tokens")}};
@@ -78,12 +91,14 @@ inline std::string ResponsesBody(const llm::Reply& reply) {
 }
 
 inline std::string AnthropicBody(const llm::Reply& reply) {
-    core::json::Value content = core::json::Array();
+  core::json::Value content = core::json::Array();
   for (const llm::Block& block : reply.message.blocks) {
     if (const auto* reasoning = std::get_if<llm::ReasoningBlock>(&block)) {
       if (reasoning->origin == llm::Protocol::kAnthropic) core::json::Push(content, reasoning->payload);
     } else if (const auto* text = std::get_if<llm::TextBlock>(&block)) {
       core::json::Push(content, {{"type", "text"}, {"text", text->text}});
+    } else if (const auto* call = std::get_if<llm::ToolCallBlock>(&block)) {
+      core::json::Push(content, {{"type", "tool_use"}, {"id", call->id}, {"name", call->name}, {"input", call->arguments}});
     }
   }
   return core::json::Dump(core::json::Value{{"type", "message"},

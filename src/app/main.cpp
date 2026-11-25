@@ -8,7 +8,9 @@
 
 #include <spdlog/spdlog.h>
 
+#include "agent/agent.h"
 #include "agent/chat.h"
+#include "tools/tool.h"
 #include "core/config.h"
 #include "network/curl_transport.h"
 #include "app/greeting.h"
@@ -62,10 +64,13 @@ int main(int argc, char** argv) {
       }
       const std::string start = llm::DefaultProviderName(values);
       llm::MakeProvider(values, start);  // throws and names the missing setting when the chosen one is incomplete
+      const agent::TurnLimits limits = agent::LimitsFromSettings(values);
+      tools::ToolTable tools;  // the two toy tools, offered only with --tools
+      if (parsed.options.tools) tools::AddToyTools(tools);
       agent::UseUtf8Console();
       const auto transport = network::MakeCurlTransport();
-      agent::RunChat(*transport, providers, start, llm::OptionsFromSettings(values), parsed.options.system, std::cin,
-                   std::cout, std::cerr);
+      agent::RunChat(*transport, providers, start, llm::OptionsFromSettings(values), parsed.options.system,
+                   parsed.options.tools ? &tools : nullptr, limits, std::cin, std::cout, std::cerr);
       return 0;
     } catch (const std::exception& e) {
       std::cerr << "error: " << e.what() << '\n';

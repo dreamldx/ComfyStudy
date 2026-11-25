@@ -37,6 +37,7 @@ target_compile_definitions(comfystudy_asio INTERFACE _WIN32_WINNT=0x0A00 BOOST_A
 add_subdirectory(src/core)
 add_subdirectory(src/network)
 add_subdirectory(src/llm)
+add_subdirectory(src/tools)
 add_subdirectory(src/agent)
 add_subdirectory(src/app)
 
