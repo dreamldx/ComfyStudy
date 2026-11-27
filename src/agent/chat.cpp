@@ -34,7 +34,7 @@ const llm::Provider* Find(const std::vector<llm::Provider>& providers, const std
 
 void RunChat(network::Transport& transport, const std::vector<llm::Provider>& providers, const std::string& start_name,
              const llm::Options& options, const std::string& system, tools::ToolSet* tools, const agent::TurnLimits& limits,
-             std::istream& in, std::ostream& out, std::ostream& err) {
+             std::istream& in, std::ostream& out, std::ostream& err, const agent::Hooks& extra_hooks) {
   const llm::Provider* current = Find(providers, start_name);
   if (current == nullptr) {
     throw llm::Error("there is no provider called \"" + start_name + "\"; available: " + Names(providers));
@@ -43,7 +43,8 @@ void RunChat(network::Transport& transport, const std::vector<llm::Provider>& pr
   llm::Conversation conversation;
   conversation.system = system;
   boost::asio::io_context io;
-  const agent::Hooks hooks = {std::make_shared<agent::ConsoleHook>(out, err, limits)};
+  agent::Hooks hooks = {std::make_shared<agent::ConsoleHook>(out, err, limits)};
+  hooks.insert(hooks.end(), extra_hooks.begin(), extra_hooks.end());
 
   std::string line;
   while (out << "> " << std::flush, std::getline(in, line)) {
@@ -57,6 +58,7 @@ void RunChat(network::Transport& transport, const std::vector<llm::Provider>& pr
       if (command == "/exit") break;
       if (command == "/reset") {
         conversation.messages.clear();
+        if (tools != nullptr) tools->StartOver();
         out << "history cleared\n";
       } else if (command == "/help") {
         out << "/use <name>  switch to another provider (" << Names(providers) << ")\n"
