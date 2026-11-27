@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(ComfyStudy VERSION 1.5.0 LANGUAGES CXX)
+project(ComfyStudy VERSION 1.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,6 +38,7 @@ add_subdirectory(src/core)
 add_subdirectory(src/network)
 add_subdirectory(src/llm)
 add_subdirectory(src/tools)
+add_subdirectory(src/context)
 add_subdirectory(src/agent)
 add_subdirectory(src/skills)
 add_subdirectory(src/app)
