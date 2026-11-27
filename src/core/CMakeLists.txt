@@ -1,7 +1,7 @@
 # The basics every other module uses: settings, JSON values and schemas, error ids.
 
 add_library(comfystudy_core STATIC
-  config.cpp json.cpp)
+  config.cpp json.cpp schema.cpp)
 
 # Every module includes the headers of the others as "<module>/<file>.h", relative to src/.
 target_include_directories(comfystudy_core PUBLIC ${PROJECT_SOURCE_DIR}/src)

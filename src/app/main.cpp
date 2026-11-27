@@ -10,7 +10,9 @@
 
 #include "agent/agent.h"
 #include "agent/chat.h"
+#include "tools/native_tools.h"
 #include "tools/tool.h"
+#include "tools/tool_runtime.h"
 #include "core/config.h"
 #include "network/curl_transport.h"
 #include "app/greeting.h"
@@ -65,8 +67,11 @@ int main(int argc, char** argv) {
       const std::string start = llm::DefaultProviderName(values);
       llm::MakeProvider(values, start);  // throws and names the missing setting when the chosen one is incomplete
       const agent::TurnLimits limits = agent::LimitsFromSettings(values);
-      tools::ToolTable tools;  // the two toy tools, offered only with --tools
-      if (parsed.options.tools) tools::AddToyTools(tools);
+      // The toy tools are offered only with --tools; the runtime checks, times and cuts every call.
+      const auto native = std::make_shared<tools::NativeTools>();
+      if (parsed.options.tools) tools::AddToyTools(*native);
+      tools::ToolRuntime tools(tools::RuntimeOptionsFromSettings(values));
+      tools.AddSource(native);
       agent::UseUtf8Console();
       const auto transport = network::MakeCurlTransport();
       agent::RunChat(*transport, providers, start, llm::OptionsFromSettings(values), parsed.options.system,

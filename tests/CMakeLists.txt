@@ -22,6 +22,8 @@ add_comfystudy_test(test_llm_client llm)
 add_comfystudy_test(test_chat agent)
 add_comfystudy_test(test_tool tools)
 add_comfystudy_test(test_agent agent)
+add_comfystudy_test(test_schema core)
+add_comfystudy_test(test_tool_runtime tools)
 # These two start a small HTTP server on the loopback interface.
 target_link_libraries(test_transport PRIVATE httplib::httplib)
 target_link_libraries(test_llm_client PRIVATE httplib::httplib)
