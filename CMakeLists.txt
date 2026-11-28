@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(ComfyStudy VERSION 1.6.0 LANGUAGES CXX)
+project(ComfyStudy VERSION 1.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,6 +41,7 @@ add_subdirectory(src/tools)
 add_subdirectory(src/context)
 add_subdirectory(src/agent)
 add_subdirectory(src/skills)
+add_subdirectory(src/discord)
 add_subdirectory(src/app)
 
 # Targets that exist on one system only (defined by the platform file, now that the program exists).
