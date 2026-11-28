@@ -15,12 +15,14 @@
 #include "agent/chat.h"
 #include "tools/native_tools.h"
 #include "skills/skill.h"
+#include "skills/skill_setup.h"
 #include "skills/skill_tools.h"
 #include "tools/tool.h"
 #include "tools/tool_runtime.h"
 #include "core/config.h"
 #include "context/context.h"
 #include "agent/context_hook.h"
+#include "app/discord_app.h"
 #include "network/curl_transport.h"
 #include "app/greeting.h"
 #include "llm/llm_client.h"
@@ -62,6 +64,8 @@ int main(int argc, char** argv) {
   spdlog::set_pattern("[%l] %v");
   if (parsed.options.verbose) spdlog::set_level(spdlog::level::debug);
 
+  if (parsed.options.discord) return app::RunDiscord(parsed.options);
+
   if (parsed.options.chat) {
     try {
       const core::config::Values& values = parsed.options.values;
@@ -80,17 +84,8 @@ int main(int argc, char** argv) {
       tools::ToolRuntime tools(tools::RuntimeOptionsFromSettings(values));
       std::shared_ptr<skills::SkillTools> skills;
       if (parsed.options.tools) {
-        const auto library = std::make_shared<tools::NativeTools>();
-        tools::AddToyTools(*library);
-        const std::vector<std::string> names = library->Names();
-        const auto found = values.find("skills_dir");
-        const std::filesystem::path directory = found == values.end() || found->second.empty() ? "skills" : found->second;
-        const skills::SkillCatalog catalog =
-            skills::LoadSkills(directory, std::set<std::string>(names.begin(), names.end()),
-                              {skills::SkillTools::kLoad, skills::SkillTools::kUnload});
-        for (const std::string& problem : catalog.problems) spdlog::warn("Skill {}", problem);
-        if (catalog.skills.empty()) throw std::runtime_error("there is no usable Skill in \"" + directory.string() + "\"");
-        skills = std::make_shared<skills::SkillTools>(catalog, library, tools);
+        const skills::SkillSetup setup = skills::LoadSkillSetup(values);
+        skills = std::make_shared<skills::SkillTools>(setup.catalog, setup.library, tools);
         tools.AddSource(skills);
       }
       agent::Hooks extra_hooks;

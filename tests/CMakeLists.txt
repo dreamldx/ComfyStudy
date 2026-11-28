@@ -32,6 +32,8 @@ add_comfystudy_test(test_history context)
 add_comfystudy_test(test_message_split discord)
 add_comfystudy_test(test_error_id core)
 add_comfystudy_test(test_bot discord)
+add_comfystudy_test(test_skill_setup skills)
+add_comfystudy_test(test_dpp_convert discord)
 target_compile_definitions(test_context PRIVATE GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden")
 # These two start a small HTTP server on the loopback interface.
 target_link_libraries(test_transport PRIVATE httplib::httplib)
