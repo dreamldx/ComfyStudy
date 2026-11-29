@@ -43,11 +43,11 @@ if ($r.Code -ne 0) { Fail ("cmake --preset windows-debug failed (exit {0}): {1}"
 $r = Build 'windows-debug' @('--verbose')
 if ($r.Code -ne 0) { Fail ("debug build failed (exit {0}): {1}" -f $r.Code, ($r.Lines -join ' | ')) }
 $compile = Compile-Lines $r.Lines
-if ($compile.Count -ne 2) { Fail ("expected exactly 2 compile commands, found {0}" -f $compile.Count) }
-foreach ($name in 'main.cpp', 'greeting.cpp') {
+if ($compile.Count -ne 3) { Fail ("expected exactly 3 compile commands (main, greeting, net_probe), found {0}" -f $compile.Count) }
+foreach ($name in 'main.cpp', 'greeting.cpp', 'net_probe.cpp') {
   $line = @($compile | Where-Object { $_.Contains('\' + $name) })
   if ($line.Count -ne 1) { Fail "expected one compile command for $name" }
-  foreach ($flag in '/Fo', '-std:c++20') {
+  foreach ($flag in '/Fo', '-std:c++latest') {
     if (-not $line[0].Contains($flag)) { Fail "compile command for $name lacks '$flag'" }
   }
 }
@@ -58,8 +58,8 @@ foreach ($needle in 'comfystudy.exe', 'comfystudy_core.lib', 'main.cpp.obj') {
 }
 if (-not (Test-Path $debugExe)) { Fail 'debug executable was not produced' }
 $run = Run-Exe $debugExe
-if ($run.Code -ne 0 -or $run.Text -ne $expected) { Fail ("debug exe printed '{0}' (exit {1}), expected '{2}'" -f $run.Text, $run.Code, $expected) }
-Ok '1 verbose debug build: 2 compile commands, 1 link command, program prints the greeting'
+if ($run.Code -ne 0 -or -not $run.Text.StartsWith($expected) -or $run.Text -notmatch 'libcurl/') { Fail ("debug exe printed '{0}' (exit {1}), expected the greeting '{2}' followed by the libcurl version" -f $run.Text, $run.Code, $expected) }
+Ok '1 verbose debug build: 3 compile commands, 1 link command, the program prints the greeting and the libcurl version'
 
 # --- 2. nothing to do the second time -------------------------------------------------------
 $r = Build 'windows-debug' @()
@@ -96,13 +96,13 @@ if ($r.Code -ne 0) { Fail 'cmake --preset windows-release failed' }
 $r = Build 'windows-release' @('--verbose')
 if ($r.Code -ne 0) { Fail ("release build failed (exit {0})" -f $r.Code) }
 $compile = Compile-Lines $r.Lines
-if ($compile.Count -ne 2) { Fail 'release build should compile two files' }
+if ($compile.Count -ne 3) { Fail 'release build should compile three files' }
 foreach ($line in $compile) {
   if (-not $line.Contains('/O2') -or $line -notmatch '-MD(\s|$)') { Fail 'release compile command must have /O2 and -MD' }
 }
 if (-not (Test-Path $releaseExe)) { Fail 'release executable was not produced' }
 $run = Run-Exe $releaseExe
-if ($run.Code -ne 0 -or $run.Text -ne $expected) { Fail ("release exe printed '{0}', expected '{1}'" -f $run.Text, $expected) }
+if ($run.Code -ne 0 -or -not $run.Text.StartsWith($expected) -or $run.Text -notmatch 'libcurl/') { Fail ("release exe printed '{0}', expected the greeting '{1}' followed by the libcurl version" -f $run.Text, $expected) }
 foreach ($o in Get-ChildItem 'build\windows-debug' -Recurse -Filter *.obj) {
   if ($stamps[$o.FullName] -ne $o.LastWriteTimeUtc.Ticks) { Fail "release build touched debug object $($o.Name)" }
 }
