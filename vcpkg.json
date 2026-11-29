@@ -4,6 +4,7 @@
   "dependencies": [
     "glaze",
     "curl",
+    "gtest",
     "spdlog",
     "cli11"
   ],

@@ -39,7 +39,7 @@ foreach ($s in $withEnv) {
   }
 }
 
-# 3. the C++ tests (from chapter 0.2 on): configure, build and run the debug preset
+# 3. the C++ tests (from chapter 0.3 on): configure, build and run the debug preset
 if (Have 'tests\CMakeLists.txt') {
   $dev = "& '$repo\scripts\dev.ps1'"
   $step = "; if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }; "

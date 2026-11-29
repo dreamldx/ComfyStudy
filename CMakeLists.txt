@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(ComfyStudy VERSION 0.2.0 LANGUAGES CXX)
+project(ComfyStudy VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,3 +35,7 @@ target_link_libraries(comfystudy PRIVATE comfystudy_core)
 
 # Targets that exist on one system only (defined by the platform file, now that the program exists).
 comfystudy_platform_targets()
+
+# Tests: one program per tests/test_*.cpp, run with CTest.
+enable_testing()
+add_subdirectory(tests)
