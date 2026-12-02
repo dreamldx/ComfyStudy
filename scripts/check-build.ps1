@@ -24,10 +24,10 @@ function Build([string]$preset, [string[]]$more) {
 }
 function Compile-Lines($lines) { @($lines | Where-Object { $_ -match 'cl\.exe' -and $_ -match '\s-c\s' }) }
 
-$versionHeader = Join-Path $repo 'src\version.h'
-$greetingHeader = Join-Path $repo 'src\greeting.h'
+$versionHeader = Join-Path $repo 'src\app\version.h'
+$greetingHeader = Join-Path $repo 'src\app\greeting.h'
 $ver = [regex]::Match([IO.File]::ReadAllText($versionHeader), 'COMFYSTUDY_VERSION\s+"([^"]+)"')
-if (-not $ver.Success) { Fail 'cannot read COMFYSTUDY_VERSION from src\version.h' }
+if (-not $ver.Success) { Fail 'cannot read COMFYSTUDY_VERSION from src\app\version.h' }
 $expected = 'ComfyStudy ' + $ver.Groups[1].Value
 
 $debugExe = Join-Path $repo 'build\windows-debug\bin\comfystudy.exe'
@@ -91,9 +91,9 @@ function Rebuild-After-Edit([string]$header, [int]$expectedObjects, [string]$wha
 }
 $cxx = @(Rebuild-After-Edit $versionHeader 2 'editing version.h')
 $cxxText = $cxx -join "`n"
-if ($cxxText -notmatch 'src\\greeting\.cpp' -or $cxxText -notmatch 'test_greeting\.cpp' -or $cxxText -match 'main\.cpp') { Fail 'editing version.h must rebuild greeting.cpp and test_greeting.cpp, but not main.cpp' }
+if ($cxxText -notmatch 'src\\app\\greeting\.cpp' -or $cxxText -notmatch 'test_greeting\.cpp' -or $cxxText -match 'main\.cpp') { Fail 'editing version.h must rebuild greeting.cpp and test_greeting.cpp, but not main.cpp' }
 $greetingObjs = (Rebuild-After-Edit $greetingHeader 3 'editing greeting.h') -join "`n"
-if ($greetingObjs -notmatch 'main\.cpp' -or $greetingObjs -notmatch 'src\\greeting\.cpp' -or $greetingObjs -notmatch 'test_greeting\.cpp') { Fail 'editing greeting.h must rebuild main.cpp, greeting.cpp and test_greeting.cpp' }
+if ($greetingObjs -notmatch 'main\.cpp' -or $greetingObjs -notmatch 'src\\app\\greeting\.cpp' -or $greetingObjs -notmatch 'test_greeting\.cpp') { Fail 'editing greeting.h must rebuild main.cpp, greeting.cpp and test_greeting.cpp' }
 Ok '3 editing version.h rebuilds greeting.cpp and test_greeting.cpp (not main.cpp), editing greeting.h rebuilds main, greeting and test_greeting'
 
 # --- 4. release build is separate ---------------------------------------------------------------

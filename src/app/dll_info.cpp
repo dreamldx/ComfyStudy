@@ -1,4 +1,4 @@
-#include "dll_info.h"
+#include "app/dll_info.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -15,7 +15,7 @@
 
 #include <fmt/color.h>
 
-namespace dllinfo {
+namespace app::dll_info {
 namespace {
 
 std::wstring Lower(std::wstring text) {
@@ -259,4 +259,4 @@ bool StdoutSupportsColor() {
   return ::SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
 }
 
-}  // namespace dllinfo
+}  // namespace app::dll_info

@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dllinfo {
+namespace app::dll_info {
 
 // Makes the program look for DLLs only in its own directory and in System32 (not in PATH or the
 // current directory) from now on. Call it first in main(); throws std::runtime_error on failure.
@@ -75,4 +75,4 @@ void PrintDependencies(std::ostream& out, bool color);
 // switched on here) and the NO_COLOR environment variable is not set.
 bool StdoutSupportsColor();
 
-}  // namespace dllinfo
+}  // namespace app::dll_info

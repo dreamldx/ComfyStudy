@@ -15,8 +15,8 @@ function Run-Tool([string]$tool, [string[]]$toolArgs) {
   return [pscustomobject]@{ Code = $LASTEXITCODE; Lines = $lines }
 }
 
-$ver = [regex]::Match([IO.File]::ReadAllText((Join-Path $repo 'src\version.h')), 'COMFYSTUDY_VERSION\s+"([^"]+)"')
-if (-not $ver.Success) { Fail 'cannot read COMFYSTUDY_VERSION from src\version.h' }
+$ver = [regex]::Match([IO.File]::ReadAllText((Join-Path $repo 'src\app\version.h')), 'COMFYSTUDY_VERSION\s+"([^"]+)"')
+if (-not $ver.Success) { Fail 'cannot read COMFYSTUDY_VERSION from src\app\version.h' }
 $expected = 'ComfyStudy ' + $ver.Groups[1].Value
 
 if (Test-Path 'build\windows-vs') { Remove-Item -LiteralPath 'build\windows-vs' -Recurse -Force }

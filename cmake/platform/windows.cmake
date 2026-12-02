@@ -19,7 +19,7 @@ find_package(fmt CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)
 
 # Sources and system libraries that exist on Windows only.
-set(COMFYSTUDY_PLATFORM_SOURCES src/dll_info.cpp)
+set(COMFYSTUDY_PLATFORM_SOURCES dll_info.cpp)  # relative to src/app, where the program is built
 set(COMFYSTUDY_PLATFORM_LIBRARIES
   psapi     # list the loaded modules
   version)  # read the version resources of DLLs
@@ -53,7 +53,7 @@ endfunction()
 
 # Called by tests/CMakeLists.txt once add_comfystudy_test exists: the tests that run on Windows only.
 function(comfystudy_platform_tests)
-  add_comfystudy_test(test_dll_info)
+  add_comfystudy_test(test_dll_info app)
 
   # DLL checks (they need the `deploy` and `check-dlls` targets above).
   # check_dlls builds both targets, so dlls.manifest exists afterwards; dependency_check uses it.

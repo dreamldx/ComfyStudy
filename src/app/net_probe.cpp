@@ -1,4 +1,4 @@
-#include "net_probe.h"
+#include "app/net_probe.h"
 
 #include <curl/curl.h>
 
@@ -6,6 +6,8 @@
 
 #include <CLI/CLI.hpp>
 #include <glaze/glaze.hpp>
+
+namespace app {
 
 std::string CurlVersion() { return curl_version(); }
 
@@ -26,3 +28,5 @@ std::string NameFromArgs(const std::vector<std::string>& args) {
   app.parse(reversed);
   return name;
 }
+
+}  // namespace app

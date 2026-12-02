@@ -6,12 +6,12 @@
 #include <string>
 #include <vector>
 
-#include "config.h"
+#include "core/config.h"
 
-namespace options {
+namespace app::options {
 
 struct Options {
-  config::Values values;                          // every known key, resolved (see Parse)
+  core::config::Values values;                    // every known key, resolved (see Parse)
   bool verbose = false;                           // -v / --verbose
 #if defined(_WIN32)
   bool dependency_check = false;                  // --dependency-check (Windows only)
@@ -39,4 +39,4 @@ Result Parse(const std::vector<std::string>& args,
              const std::vector<std::filesystem::path>& config_candidates, std::ostream& out,
              std::ostream& err);
 
-}  // namespace options
+}  // namespace app::options

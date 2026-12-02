@@ -1,4 +1,4 @@
-#include "config.h"
+#include "core/config.h"
 
 #include <stdlib.h>
 
@@ -10,7 +10,7 @@
 #include <windows.h>
 #endif
 
-namespace config {
+namespace core::config {
 namespace {
 
 bool EndsWith(std::string_view s, std::string_view suffix) {
@@ -61,7 +61,7 @@ std::optional<std::string> Get(std::string_view env_name) {
   value = buffer;
   free(buffer);
 #else
-#error "config::Get is not implemented for this platform on this branch"
+#error "core::config::Get is not implemented for this platform on this branch"
 #endif
   if (value.empty()) return std::nullopt;
   return value;
@@ -98,7 +98,7 @@ std::filesystem::path ExeDirectory() {
   }
   return std::filesystem::path(buffer).parent_path();
 #else
-#error "config::ExeDirectory is not implemented for this platform on this branch"
+#error "core::config::ExeDirectory is not implemented for this platform on this branch"
 #endif
 }
 
@@ -107,4 +107,4 @@ std::vector<std::filesystem::path> ConfigCandidates(const std::filesystem::path&
   return {exe_dir / "config.toml", exe_dir / "config.ini", cwd / "config.toml", cwd / "config.ini"};
 }
 
-}  // namespace config
+}  // namespace core::config

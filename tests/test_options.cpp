@@ -9,8 +9,8 @@
 
 #include <stdlib.h>
 
-#include "config.h"
-#include "options.h"
+#include "core/config.h"
+#include "app/options.h"
 
 namespace {
 
@@ -41,8 +41,8 @@ class TempFile {
 class OptionsTest : public testing::Test {
  protected:
   void SetUp() override {
-    for (const config::Key& key : config::KnownKeys()) {
-      saved_.emplace_back(key.env, config::Get(key.env));
+    for (const core::config::Key& key : core::config::KnownKeys()) {
+      saved_.emplace_back(key.env, core::config::Get(key.env));
       _putenv_s(key.env.c_str(), "");
     }
   }
@@ -53,9 +53,9 @@ class OptionsTest : public testing::Test {
   static void SetEnv(const char* name, const char* value) { _putenv_s(name, value); }
 
   // Runs Parse with no config-file candidates; the output goes to out_ and err_.
-  options::Result Run(const std::vector<std::string>& args,
+  app::options::Result Run(const std::vector<std::string>& args,
                       const std::vector<std::filesystem::path>& candidates = {}) {
-    return options::Parse(args, candidates, out_, err_);
+    return app::options::Parse(args, candidates, out_, err_);
   }
 
   std::ostringstream out_;
@@ -81,7 +81,7 @@ TEST_F(OptionsTest, NothingGivenMeansTheDefaults) {
 }
 
 TEST_F(OptionsTest, EveryKnownKeyHasAValue) {
-  EXPECT_EQ(Run({}).options.values.size(), config::KnownKeys().size());
+  EXPECT_EQ(Run({}).options.values.size(), core::config::KnownKeys().size());
 }
 
 TEST_F(OptionsTest, EnvironmentBeatsTheDefault) {

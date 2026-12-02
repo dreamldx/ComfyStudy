@@ -5,11 +5,11 @@
 
 #include <gtest/gtest.h>
 
-#include "dll_info.h"
+#include "app/dll_info.h"
 
 namespace {
 
-using dllinfo::Location;
+using app::dll_info::Location;
 
 const std::filesystem::path kApp = R"(D:\X\bin)";
 const std::filesystem::path kWindows = R"(C:\Windows)";
@@ -17,43 +17,43 @@ const std::filesystem::path kWindows = R"(C:\Windows)";
 // ---- Classify -------------------------------------------------------------------------------
 
 TEST(Classify, TheProgramDirectoryIsApp) {
-  EXPECT_EQ(dllinfo::Classify(R"(D:\X\bin\libcurl-d.dll)", kApp, kWindows), Location::App);
+  EXPECT_EQ(app::dll_info::Classify(R"(D:\X\bin\libcurl-d.dll)", kApp, kWindows), Location::App);
 }
 
 TEST(Classify, TheWindowsDirectoryAndItsSubdirectoriesAreWindows) {
-  EXPECT_EQ(dllinfo::Classify(R"(C:\Windows\System32\kernel32.dll)", kApp, kWindows),
+  EXPECT_EQ(app::dll_info::Classify(R"(C:\Windows\System32\kernel32.dll)", kApp, kWindows),
             Location::Windows);
-  EXPECT_EQ(dllinfo::Classify(R"(C:\Windows\notepad.dll)", kApp, kWindows), Location::Windows);
+  EXPECT_EQ(app::dll_info::Classify(R"(C:\Windows\notepad.dll)", kApp, kWindows), Location::Windows);
 }
 
 TEST(Classify, AnythingElseIsOther) {
-  EXPECT_EQ(dllinfo::Classify(R"(D:\CUDA\bin\cudart64_13.dll)", kApp, kWindows), Location::Other);
+  EXPECT_EQ(app::dll_info::Classify(R"(D:\CUDA\bin\cudart64_13.dll)", kApp, kWindows), Location::Other);
 }
 
 TEST(Classify, IgnoresCaseAndATrailingSeparator) {
-  EXPECT_EQ(dllinfo::Classify(R"(d:\x\BIN\foo.dll)", R"(D:\X\bin\)", kWindows), Location::App);
+  EXPECT_EQ(app::dll_info::Classify(R"(d:\x\BIN\foo.dll)", R"(D:\X\bin\)", kWindows), Location::App);
 }
 
 TEST(Classify, ComparesWholeDirectoryNames) {
   // "bin2" starts with "bin" but is a different directory.
-  EXPECT_EQ(dllinfo::Classify(R"(D:\X\bin2\foo.dll)", kApp, kWindows), Location::Other);
-  EXPECT_EQ(dllinfo::Classify(R"(C:\Windows2\foo.dll)", kApp, kWindows), Location::Other);
+  EXPECT_EQ(app::dll_info::Classify(R"(D:\X\bin2\foo.dll)", kApp, kWindows), Location::Other);
+  EXPECT_EQ(app::dll_info::Classify(R"(C:\Windows2\foo.dll)", kApp, kWindows), Location::Other);
 }
 
 TEST(Classify, SubdirectoriesOfTheProgramDirectoryAreApp) {
-  EXPECT_EQ(dllinfo::Classify(R"(D:\X\bin\sub\foo.dll)", kApp, kWindows), Location::App);
+  EXPECT_EQ(app::dll_info::Classify(R"(D:\X\bin\sub\foo.dll)", kApp, kWindows), Location::App);
 }
 
 // ---- FileVersion ----------------------------------------------------------------------------
 
 TEST(FileVersion, ReadsTheVersionResourceOfASystemDll) {
   const std::filesystem::path kernel32 =
-      dllinfo::WindowsDirectory() / "System32" / "kernel32.dll";
-  EXPECT_TRUE(std::regex_match(dllinfo::FileVersion(kernel32), std::regex(R"(\d+\.\d+\.\d+\.\d+)")));
+      app::dll_info::WindowsDirectory() / "System32" / "kernel32.dll";
+  EXPECT_TRUE(std::regex_match(app::dll_info::FileVersion(kernel32), std::regex(R"(\d+\.\d+\.\d+\.\d+)")));
 }
 
 TEST(FileVersion, IsADashWhenThereIsNoVersion) {
-  EXPECT_EQ(dllinfo::FileVersion(R"(D:\no\such\file.dll)"), "-");
+  EXPECT_EQ(app::dll_info::FileVersion(R"(D:\no\such\file.dll)"), "-");
 }
 
 // ---- manifest -------------------------------------------------------------------------------
@@ -65,7 +65,7 @@ TEST(Manifest, ParsesTabSeparatedLines) {
       "\n"
       "Hand-Made.dll\tBBBB\t-\t-\r\n"
       "broken line without tabs\n");
-  const dllinfo::Manifest manifest = dllinfo::ParseManifest(in);
+  const app::dll_info::Manifest manifest = app::dll_info::ParseManifest(in);
   ASSERT_EQ(manifest.size(), 2u);
   const auto& curl = manifest.at("libcurl-d.dll");
   EXPECT_EQ(curl.sha256, "AAAA");
@@ -77,7 +77,7 @@ TEST(Manifest, ParsesTabSeparatedLines) {
 }
 
 TEST(Manifest, AMissingFileIsAnEmptyManifest) {
-  EXPECT_TRUE(dllinfo::LoadManifest(R"(D:\no\such\dlls.manifest)").empty());
+  EXPECT_TRUE(app::dll_info::LoadManifest(R"(D:\no\such\dlls.manifest)").empty());
 }
 
 // ---- LoadedModules --------------------------------------------------------------------------
@@ -85,9 +85,9 @@ TEST(Manifest, AMissingFileIsAnEmptyManifest) {
 TEST(LoadedModules, ListsKernel32AndTheTestProgram) {
   bool kernel32 = false;
   bool program = false;
-  for (const auto& module : dllinfo::LoadedModules()) {
+  for (const auto& module : app::dll_info::LoadedModules()) {
     if (module.name == "KERNEL32.DLL" || module.name == "kernel32.dll") kernel32 = true;
-    if (module.path == dllinfo::ProgramPath()) program = true;
+    if (module.path == app::dll_info::ProgramPath()) program = true;
     EXPECT_FALSE(module.name.empty());
   }
   EXPECT_TRUE(kernel32);
@@ -98,8 +98,8 @@ TEST(LoadedModules, ListsKernel32AndTheTestProgram) {
 
 class PrintTest : public ::testing::Test {
  protected:
-  dllinfo::Context Context(bool color) {
-    dllinfo::Context context;
+  app::dll_info::Context Context(bool color) {
+    app::dll_info::Context context;
     context.app_dir = kApp;
     context.windows_dir = kWindows;
     context.color = color;
@@ -108,7 +108,7 @@ class PrintTest : public ::testing::Test {
     return context;
   }
 
-  std::vector<dllinfo::Module> Modules() {
+  std::vector<app::dll_info::Module> Modules() {
     return {
         {"kernel32.dll", R"(C:\Windows\System32\kernel32.dll)"},
         {"foo.dll", R"(D:\Other\foo.dll)"},
@@ -127,7 +127,7 @@ class PrintTest : public ::testing::Test {
 
   std::string Render(bool color) {
     std::ostringstream out;
-    dllinfo::Print(out, Modules(), Context(color));
+    app::dll_info::Print(out, Modules(), Context(color));
     return out.str();
   }
 };
@@ -159,10 +159,10 @@ TEST_F(PrintTest, ADllThatIsNotInTheManifestHasADashAsPackage) {
 TEST_F(PrintTest, TheLegendExplainsTheStarOnlyWhenThereIsOne) {
   EXPECT_NE(Render(false).find("* = installed by vcpkg"), std::string::npos);
 
-  dllinfo::Context context = Context(false);
+  app::dll_info::Context context = Context(false);
   context.manifest.clear();
   std::ostringstream out;
-  dllinfo::Print(out, Modules(), context);
+  app::dll_info::Print(out, Modules(), context);
   EXPECT_EQ(out.str().find("installed by vcpkg"), std::string::npos);
 }
 

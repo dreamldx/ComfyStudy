@@ -8,18 +8,18 @@
 
 #include <stdlib.h>
 
-#include "config.h"
+#include "core/config.h"
 
 namespace {
 
-config::Values ValuesWith(std::initializer_list<std::pair<const char*, const char*>> items) {
-  config::Values values;
+core::config::Values ValuesWith(std::initializer_list<std::pair<const char*, const char*>> items) {
+  core::config::Values values;
   for (const auto& [name, value] : items) values[name] = value;
   return values;
 }
 
-const config::Key& KeyNamed(const std::string& name) {
-  for (const config::Key& key : config::KnownKeys()) {
+const core::config::Key& KeyNamed(const std::string& name) {
+  for (const core::config::Key& key : core::config::KnownKeys()) {
     if (key.name == name) return key;
   }
   throw std::runtime_error("no such key: " + name);
@@ -27,31 +27,31 @@ const config::Key& KeyNamed(const std::string& name) {
 
 }  // namespace
 
-TEST(ConfigMask, EmptyIsUnset) { EXPECT_EQ(config::MaskSecret(""), "(unset)"); }
+TEST(ConfigMask, EmptyIsUnset) { EXPECT_EQ(core::config::MaskSecret(""), "(unset)"); }
 
 TEST(ConfigMask, ShortSecretsShowNothing) {
-  EXPECT_EQ(config::MaskSecret("abc"), "****");
-  EXPECT_EQ(config::MaskSecret("1234567"), "****");
+  EXPECT_EQ(core::config::MaskSecret("abc"), "****");
+  EXPECT_EQ(core::config::MaskSecret("1234567"), "****");
 }
 
 TEST(ConfigMask, LongSecretsShowThreeCharacters) {
-  EXPECT_EQ(config::MaskSecret("sk-abcdef1234"), "sk-***");
+  EXPECT_EQ(core::config::MaskSecret("sk-abcdef1234"), "sk-***");
 }
 
 TEST(ConfigDescribe, SecretIsMasked) {
   const auto values = ValuesWith({{"discord_token", "MTIzNDU2Nzg5MA"}});
-  EXPECT_EQ(config::Describe(values, KeyNamed("discord_token")), "discord_token=MTI***");
+  EXPECT_EQ(core::config::Describe(values, KeyNamed("discord_token")), "discord_token=MTI***");
 }
 
 TEST(ConfigDescribe, PlainValueIsShown) {
   const auto values = ValuesWith({{"llm_provider", "openai"}});
-  EXPECT_EQ(config::Describe(values, KeyNamed("llm_provider")), "llm_provider=openai");
+  EXPECT_EQ(core::config::Describe(values, KeyNamed("llm_provider")), "llm_provider=openai");
 }
 
 TEST(ConfigDescribe, EmptyOrMissingValueIsUnset) {
-  EXPECT_EQ(config::Describe(ValuesWith({{"llm_model", ""}}), KeyNamed("llm_model")),
+  EXPECT_EQ(core::config::Describe(ValuesWith({{"llm_model", ""}}), KeyNamed("llm_model")),
             "llm_model=(unset)");
-  EXPECT_EQ(config::Describe({}, KeyNamed("llm_model")), "llm_model=(unset)");
+  EXPECT_EQ(core::config::Describe({}, KeyNamed("llm_model")), "llm_model=(unset)");
 }
 
 TEST(ConfigKnownKeys, NineKeysInOrderWithTheRightOnesSecret) {
@@ -70,7 +70,7 @@ TEST(ConfigKnownKeys, NineKeysInOrderWithTheRightOnesSecret) {
       {"anthropic_api_key", "ANTHROPIC_API_KEY", "", true},
       {"anthropic_base_url", "ANTHROPIC_BASE_URL", "https://api.anthropic.com", false},
       {"model_dir", "MODEL_DIR", "models", false}};
-  const auto& keys = config::KnownKeys();
+  const auto& keys = core::config::KnownKeys();
   ASSERT_EQ(keys.size(), expected.size());
   for (std::size_t i = 0; i < keys.size(); ++i) {
     EXPECT_EQ(keys[i].name, expected[i].name);
@@ -81,15 +81,15 @@ TEST(ConfigKnownKeys, NineKeysInOrderWithTheRightOnesSecret) {
 }
 
 TEST(ConfigEnvName, IsTheNameInUpperCase) {
-  EXPECT_EQ(config::EnvName("llm_model"), "LLM_MODEL");
-  EXPECT_EQ(config::EnvName("openai_api_key"), "OPENAI_API_KEY");
+  EXPECT_EQ(core::config::EnvName("llm_model"), "LLM_MODEL");
+  EXPECT_EQ(core::config::EnvName("openai_api_key"), "OPENAI_API_KEY");
 }
 
 TEST(ConfigPrint, NeverShowsAFullSecret) {
   const auto values =
       ValuesWith({{"openai_api_key", "supersecretvalue123"}, {"anthropic_api_key", "short"}});
   std::ostringstream out;
-  config::Print(out, values);
+  core::config::Print(out, values);
   const std::string text = out.str();
   EXPECT_EQ(text.find("supersecretvalue123"), std::string::npos);
   EXPECT_EQ(text.find("short"), std::string::npos);
@@ -99,17 +99,17 @@ TEST(ConfigPrint, NeverShowsAFullSecret) {
 
 TEST(ConfigGet, EmptyVariableCountsAsUnset) {
   _putenv_s("A_TEST_Z", "");  // an empty value removes the variable
-  EXPECT_FALSE(config::Get("A_TEST_Z").has_value());
+  EXPECT_FALSE(core::config::Get("A_TEST_Z").has_value());
 }
 
 TEST(ConfigGet, ReadsAVariable) {
   _putenv_s("A_TEST_Z", "hello");
-  EXPECT_EQ(config::Get("A_TEST_Z"), "hello");
+  EXPECT_EQ(core::config::Get("A_TEST_Z"), "hello");
   _putenv_s("A_TEST_Z", "");
 }
 
 TEST(ConfigPaths, ExeDirectoryContainsThisTestProgram) {
-  const std::filesystem::path dir = config::ExeDirectory();
+  const std::filesystem::path dir = core::config::ExeDirectory();
   EXPECT_TRUE(std::filesystem::is_directory(dir));
   EXPECT_TRUE(std::filesystem::exists(dir / "test_config.exe"));
 }
@@ -119,5 +119,5 @@ TEST(ConfigPaths, CandidatesAreTheExeDirectoryThenTheWorkingDirectoryTomlBeforeI
   const std::filesystem::path cwd = "D:\\work";
   const std::vector<std::filesystem::path> expected = {
       exe_dir / "config.toml", exe_dir / "config.ini", cwd / "config.toml", cwd / "config.ini"};
-  EXPECT_EQ(config::ConfigCandidates(exe_dir, cwd), expected);
+  EXPECT_EQ(core::config::ConfigCandidates(exe_dir, cwd), expected);
 }

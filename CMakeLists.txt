@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(ComfyStudy VERSION 0.6.0 LANGUAGES CXX)
+project(ComfyStudy VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,18 +24,12 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 add_library(comfystudy_options INTERFACE)
 target_compile_options(comfystudy_options INTERFACE ${COMFYSTUDY_COMPILE_OPTIONS})
 
-# Everything except main() lives in a static library, so tests can link it too.
-# COMFYSTUDY_PLATFORM_SOURCES and COMFYSTUDY_PLATFORM_LIBRARIES come from the platform file.
-add_library(comfystudy_core STATIC
-  src/greeting.cpp src/net_probe.cpp src/options.cpp src/config.cpp
-  ${COMFYSTUDY_PLATFORM_SOURCES})
-target_include_directories(comfystudy_core PUBLIC src)
-target_link_libraries(comfystudy_core PUBLIC comfystudy_options
-  glaze::glaze CURL::libcurl spdlog::spdlog fmt::fmt CLI11::CLI11
-  ${COMFYSTUDY_PLATFORM_LIBRARIES})
-
-add_executable(comfystudy src/main.cpp)
-target_link_libraries(comfystudy PRIVATE comfystudy_core)
+# The program is split into modules. A module is a directory under src/ with its own
+# CMakeLists.txt and its own static library, comfystudy_<module>; it links the modules it uses and
+# nothing else, so what depends on what is written down where CMake checks it. Tests link the
+# module they test. The modules are listed in the order of their dependencies: each comes after the ones it uses.
+add_subdirectory(src/core)
+add_subdirectory(src/app)
 
 # Targets that exist on one system only (defined by the platform file, now that the program exists).
 comfystudy_platform_targets()

@@ -1,11 +1,11 @@
-#include "options.h"
+#include "app/options.h"
 
 #include <memory>
 #include <sstream>
 
 #include <CLI/CLI.hpp>
 
-namespace options {
+namespace app::options {
 namespace {
 
 constexpr std::string_view kBom = "\xEF\xBB\xBF";
@@ -40,7 +40,7 @@ Result Parse(const std::vector<std::string>& args,
   Result result;
   CLI::App app{"ComfyStudy: an LLM-driven image generation bot", "comfystudy"};
 
-  for (const config::Key& key : config::KnownKeys()) {
+  for (const core::config::Key& key : core::config::KnownKeys()) {
     app.add_option("--" + key.name, result.options.values[key.name],
                    "Environment variable: " + key.env)
         ->multi_option_policy(CLI::MultiOptionPolicy::TakeLast);  // a repeated key: last wins
@@ -68,11 +68,11 @@ Result Parse(const std::vector<std::string>& args,
 
   // The command line and the config file are already applied (CLI11 gives the command line
   // priority). What is still empty falls back to the environment, then to the built-in default.
-  for (const config::Key& key : config::KnownKeys()) {
+  for (const core::config::Key& key : core::config::KnownKeys()) {
     std::string& value = result.options.values[key.name];
-    if (value.empty()) value = config::Get(key.env).value_or(key.default_value);
+    if (value.empty()) value = core::config::Get(key.env).value_or(key.default_value);
   }
   return result;
 }
 
-}  // namespace options
+}  // namespace app::options

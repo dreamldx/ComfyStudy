@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace app {
+
 // Version string of the linked libcurl, e.g. "libcurl/8.23.0 ...".
 std::string CurlVersion();
 
@@ -14,3 +16,5 @@ std::string JsonRoundTrip(const std::string& text);
 // value of "--name", or "" when it is not given.
 // Throws CLI::ParseError when an argument is not recognized.
 std::string NameFromArgs(const std::vector<std::string>& args);
+
+}  // namespace app

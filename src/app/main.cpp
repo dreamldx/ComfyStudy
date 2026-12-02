@@ -6,20 +6,20 @@
 
 #include <spdlog/spdlog.h>
 
-#include "config.h"
-#include "greeting.h"
-#include "net_probe.h"
-#include "options.h"
+#include "core/config.h"
+#include "app/greeting.h"
+#include "app/net_probe.h"
+#include "app/options.h"
 
 #if defined(_WIN32)
-#include "dll_info.h"
+#include "app/dll_info.h"
 #endif
 
 int main(int argc, char** argv) {
 #if defined(_WIN32)
   // First thing: from now on DLLs are only loaded from this program's directory and System32.
   try {
-    dllinfo::InitSearchPath();
+    app::dll_info::InitSearchPath();
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << '\n';
     return 1;
@@ -32,13 +32,13 @@ int main(int argc, char** argv) {
 
   const std::vector<std::string> args(argv + 1, argv + argc);
   const auto candidates =
-      config::ConfigCandidates(config::ExeDirectory(), std::filesystem::current_path());
-  const options::Result parsed = options::Parse(args, candidates, std::cout, std::cerr);
+      core::config::ConfigCandidates(core::config::ExeDirectory(), std::filesystem::current_path());
+  const app::options::Result parsed = app::options::Parse(args, candidates, std::cout, std::cerr);
   if (parsed.exit_code) return *parsed.exit_code;  // --help, or a bad command line or config file
 
 #if defined(_WIN32)
   if (parsed.options.dependency_check) {
-    dllinfo::PrintDependencies(std::cout, dllinfo::StdoutSupportsColor());
+    app::dll_info::PrintDependencies(std::cout, app::dll_info::StdoutSupportsColor());
     return 0;
   }
 #endif
@@ -46,8 +46,8 @@ int main(int argc, char** argv) {
   spdlog::set_pattern("[%l] %v");
   if (parsed.options.verbose) spdlog::set_level(spdlog::level::debug);
 
-  std::cout << Greeting() << '\n';
-  std::cout << CurlVersion() << '\n';
+  std::cout << app::Greeting() << '\n';
+  std::cout << app::CurlVersion() << '\n';
 
   for (const auto& candidate : candidates) {
     spdlog::debug("config candidate {}: {}", candidate.string(),
@@ -61,6 +61,6 @@ int main(int argc, char** argv) {
         "using the environment and the defaults only");
   }
 
-  config::Print(std::cout, parsed.options.values);
+  core::config::Print(std::cout, parsed.options.values);
   return 0;
 }

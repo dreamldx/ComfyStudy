@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace config {
+namespace core::config {
 
 // One setting. `name` is how it is written in a config file ("llm_model = ...") and on the command
 // line ("--llm_model"); `env` is the environment variable that can also provide it.
@@ -49,4 +49,4 @@ std::filesystem::path ExeDirectory();
 std::vector<std::filesystem::path> ConfigCandidates(const std::filesystem::path& exe_dir,
                                                     const std::filesystem::path& cwd);
 
-}  // namespace config
+}  // namespace core::config
