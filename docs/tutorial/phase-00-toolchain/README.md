@@ -1,9 +1,9 @@
 # 阶段 0：工具链与骨架
 
 - 类型：主线
-- 状态：已完成（0.0 至 0.6）
+- 状态：已完成（0.0 至 0.7）
 - 阶段 tag：`phase-00-toolchain`（阶段开始时打在主线上；阶段完成后在 GitHub 上发布 Release）
-- 完成标准：运行程序时输出已加载的配置项名称，能列出程序加载的每个 DLL 的位置、版本和所属的 vcpkg 包，并能检测 GPU 是否可用
+- 完成标准：运行程序时输出已加载的配置项名称，能列出程序加载的每个 DLL 的位置、版本和所属的 vcpkg 包，并能检测 GPU 是否可用，源码按模块分目录、每个模块有自己的库
 
 ## 本阶段章节
 
@@ -16,6 +16,7 @@
 | 0.4 | [命令行与配置文件](0.4-cli-config.md) | `chapter-0.4-cli-config` | 用 CLI11 读取命令行、配置文件（INI 或 TOML）和环境变量，优先级为环境变量 < 配置文件 < 命令行，打印配置，用 spdlog 记录加载过程，密钥遮蔽 |
 | 0.5 | [DLL 集中管理与依赖检查](0.5-dll-management.md) | `chapter-0.5-dll-management` | 让所有 DLL 与可执行文件放在同一目录，提供 `deploy` 与 `check-dlls` 目标，启动时设置 DLL 搜索目录，用 `--dependency-check` 列出已加载 DLL 的位置、版本和所属 vcpkg 包 |
 | 0.6 | [检测 GPU 与 CUDA 驱动](0.6-gpu-check.md) | `chapter-0.6-gpu-check` | 在项目里默认检测 GPU 能不能用：写一个只依赖 NVIDIA 驱动的探针 `gpu_probe`（不要 `nvcc`，不要 `cuda.h`，Windows 与 Linux 同一份源码），它作为 CTest 测试随项目运行，并给 `check-env.ps1` 加 `-Gpu` |
+| 0.7 | [模块化：把程序拆成模块](0.7-modules.md) | `chapter-0.7-modules` | 把 `src/` 拆成 `core` 和 `app` 两个模块，各有目录、`CMakeLists.txt` 和静态库，头文件写成 `"模块/文件.h"`，测试链接要测的模块；定下阶段 1 起每章把新文件放进模块、并写出“涉及的模块”的约定 |
 
 ## 阶段总览
 
@@ -30,7 +31,9 @@
 - 知道 Windows 怎么找 DLL，让程序的 DLL 集中在一个目录，并能检查、列出它们。
 - 确认程序能用上 GPU：只依赖驱动的探针 `gpu_probe`，作为测试随项目运行，也能用 `check-env.ps1 -Gpu` 单独检查。
 
-核心概念：预设与构建目录、静态库与可执行文件、测试夹具、manifest 与基线、配置的优先级（环境变量 < 配置文件 < 命令行）、DLL 搜索顺序与清单。
+- 把源码拆成模块：每个模块一个目录、一个 `CMakeLists.txt`、一个静态库，依赖写在 `target_link_libraries` 里，头文件写成 `"模块/文件.h"`，测试链接它要测的那个模块。
+
+核心概念：预设与构建目录、静态库与可执行文件、模块与依赖方向、测试夹具、manifest 与基线、配置的优先级（环境变量 < 配置文件 < 命令行）、DLL 搜索顺序与清单。
 
 后面会用到的：阶段 1 起用 libcurl 发请求，用配置文件放 Token 和密钥，用测试防止改坏已有行为。这些本阶段都已备好。
 
@@ -53,7 +56,7 @@ build\windows-debug\bin\comfystudy.exe --dependency-check
 - 工具链：MSVC（x64）、CMake 4.x、Ninja、vcpkg（manifest 模式，固定基线）。
 - 依赖：Glaze、libcurl、GoogleTest、spdlog、CLI11。
 - 关键设计决定：
-  - 除了 `main()`，所有代码都编进静态库 `comfystudy_core`，程序和每个测试都链接它。
+  - 源码按模块分目录（`src/core`、`src/app`），每个模块一个静态库，模块只链接用到的模块；`main()` 不进库，程序和测试链接库。
   - 配置文件不分节，键、命令行选项和环境变量用同一个名字；空值等于没有设置。
   - 所有 DLL 放在 `bin` 目录，`dlls.manifest` 记录名字、SHA-256 和所属的 vcpkg 包；`check-dlls` 检查依赖，`--dependency-check` 只展示、不判断。
   - 密钥在输出和日志里一律遮蔽。
