@@ -2,7 +2,7 @@
 
 - 状态：已验证 ｜ 类型：支线 ｜ 分支：`quest/platform-01-linux-foundation`（支线不打 tag，用 `git log quest/platform-01-linux-foundation --grep="^chapter-platform-1.1"` 定位本章提交）
 - 所属支线：[支线 platform-01：Linux 阶段 0](README.md)
-- 可开始于：主线 [0.6 检测 GPU 与 CUDA 驱动](../../tutorial/phase-00-toolchain/0.6-gpu-check.md)
+- 可开始于：主线 [0.7 模块化](../../tutorial/phase-00-toolchain/0.7-modules.md)
 - 一句话目标：装好固定主版本的 GCC、CMake ≥ 3.25、Ninja、pkg-config、git，写 `scripts/check-env.sh`（含试编译）和它的测试
 
 ## 1. 本章目标与成果
@@ -117,6 +117,8 @@ glibc 是 2.43。它不是检查项，只是报告出来：后面预编译的 li
 1. `scripts/check-env.sh`：环境检查脚本。
 2. `tests/scripts/test-check-env.sh`：脚本的测试。
 3. 分支的 `README.md`：换成这条支线自己的说明，列出到本章为止实现了什么，并链接到本章。
+
+**涉及的模块：** 没有。本章只改脚本和构建文件，不动 `src/` 里的模块。
 
 ## 4. 关键代码讲解
 

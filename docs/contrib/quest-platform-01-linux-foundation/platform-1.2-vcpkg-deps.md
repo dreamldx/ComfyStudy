@@ -2,7 +2,7 @@
 
 - 状态：已验证 ｜ 类型：支线 ｜ 分支：`quest/platform-01-linux-foundation`（支线不打 tag，用 `git log quest/platform-01-linux-foundation --grep="^chapter-platform-1.2"` 定位本章提交）
 - 所属支线：[支线 platform-01：Linux 阶段 0](README.md)
-- 可开始于：主线 [0.6 检测 GPU 与 CUDA 驱动](../../tutorial/phase-00-toolchain/0.6-gpu-check.md)
+- 可开始于：主线 [0.7 模块化](../../tutorial/phase-00-toolchain/0.7-modules.md)
 - 一句话目标：在 Linux 上装 vcpkg（检出到清单里的基线提交），让它用固定的 `g++-16` 构建 `vcpkg.json` 里的库（自定义三元组 `x64-linux-gcc` 加链式工具链文件），把 `check-env.sh` 扩展到 vcpkg 和它要用的工具（curl、zip、unzip、tar、make、perl），并把 Linux 和 Windows 上解析出的版本逐个对比
 
 ## 1. 本章目标与成果
@@ -16,7 +16,7 @@ platform-1.1 固定了编译器，第三方库还没有着落。本章把 vcpkg 
 - 装在 `~/vcpkg` 的 vcpkg，检出到 `vcpkg.json` 里的基线提交，工具版本 2026-10-29。
 - 扩展后的 `scripts/check-env.sh`：多检查 `curl`、`zip`、`unzip`、`tar`、`make`、`perl` 和 vcpkg（通过 `VCPKG_ROOT` 找），缺 vcpkg 时打印克隆、检出基线和自举的命令。
 - 三个新文件：`cmake/toolchains/linux-gcc.cmake`（固定编译器）、`triplets/x64-linux-gcc.cmake`（让 vcpkg 用它）、`vcpkg-configuration.json`（告诉 vcpkg 到 `triplets/` 里找三元组）。
-- 在 `vcpkg_installed/` 里用清单模式装出 cli11、curl、gtest、nlohmann-json、spdlog 和它们的依赖，编出来的静态库全部由 GCC 16.2.0 编译，装一次约 1 分钟。
+- 在 `vcpkg_installed/` 里用清单模式装出 cli11、curl、glaze、gtest、spdlog 和它们的依赖，编出来的静态库全部由 GCC 16.2.0 编译，装一次约 1 分钟。
 - 一张 Linux 和 Windows 的版本对比表：两边都有的端口，版本逐一相同。
 - `tests/scripts/test-check-env.sh` 增加到 21 个用例，其中一个断言脚本和工具链文件固定的是同一个 GCC 主版本。
 
@@ -96,14 +96,14 @@ The following packages will be built and installed:
     cli11:x64-linux-gcc@2.7.2
     curl[core,openssl,ssl]:x64-linux-gcc@8.23.0
   * fmt:x64-linux-gcc@12.2.1
+    glaze:x64-linux-gcc@9.1.0
     gtest:x64-linux-gcc@1.18.0
-    nlohmann-json:x64-linux-gcc@3.12.0#2
   * openssl:x64-linux-gcc@3.6.5#2
     spdlog[core,fmt,tz-offset]:x64-linux-gcc@1.17.0#1
   * vcpkg-cmake:x64-linux@2026-11-09
   * vcpkg-cmake-config:x64-linux@2026-07-21
 （后面是每个库的构建过程，这里省略）
-All requested installations completed successfully in: 1.1 min
+All requested installations completed successfully in: 58 s
 ```
 
 前四行里，vcpkg 为普通的 `x64-linux` 找到的是 `/usr/bin/c++`（系统默认），为我们的 `x64-linux-gcc` 找到的是 `/usr/bin/g++-16`。最后确认编出来的库真的是 GCC 16 的产物，每个静态库里都有编译器留下的标记：
@@ -177,6 +177,8 @@ vcpkg 构建每个库时，不使用环境变量 `CC` 和 `CXX`。想让它们�
 4. 分支的 `README.md`：加上本章，更新构建与运行。
 
 `vcpkg.json` 没有改：依赖和基线与主线 0.5 完全一样。
+
+**涉及的模块：** 没有。本章只改脚本和构建文件，不动 `src/` 里的模块。
 
 ## 4. 关键代码讲解
 
@@ -380,7 +382,7 @@ check-env tests: 21 passed, 0 failed
 
 - `bash tests/scripts/test-check-env.sh`：21 个用例全部通过，在 Windows 的 Git Bash 里和 Debian sid 的实体机上都是。新增的 10 个用例：缺 `curl`；缺 `zip` 和 `unzip`；缺 `make`；缺 `perl`；`perl` 加载不了 `IPC::Cmd`；`VCPKG_ROOT` 没设置；`VCPKG_ROOT` 里没有 `vcpkg`；`vcpkg` 运行不了；缺 vcpkg 时不建议 `apt`；脚本和工具链文件的 GCC 主版本一致。
 - 先看失败：没有设 `VCPKG_ROOT` 时脚本报 `MISSING vcpkg: VCPKG_ROOT is not set`，打印带基线提交号的克隆命令，退出码 1。克隆、自举、设置之后：全部 `OK`，退出码 0。
-- `vcpkg install --triplet x64-linux-gcc` 在实体机（32 核）上成功，约 1.1 分钟。再运行一次 0.67 秒，没有重新编译。
+- `vcpkg install --triplet x64-linux-gcc` 在实体机（32 核）上成功，用 `--binarysource=clear`（不用二进制缓存）从头编，58 秒。
 - 编译器确实是 GCC 16：vcpkg 为这个三元组找到的编译器是 `/usr/bin/g++-16`；端口配置日志里 C 和 C++ 编译器都是 `GNU 16.2.0`；`libspdlog.a`、`libfmt.a`、`libz.a`、`libcurl.a`、`libssl.a`、`libcrypto.a` 的 `.comment` 段都是 `GCC: (Debian 16.2.0-5) 16.2.0`。
 - 改动检验（三个）：
   - 把工具链文件里的主版本临时改成 15（机器上有 `gcc-15`，没有 `g++-15`），再运行安装：失败，vcpkg 报 `error: while detecting compiler information` 和 `vcpkg was unable to detect the active compiler's information`。说明编译器确实由三元组的链式工具链决定。改回 16 后恢复。
@@ -393,8 +395,8 @@ check-env tests: 21 passed, 0 failed
 | cli11 | 2.7.2 | 2.7.2 |
 | curl | 8.23.0 | 8.23.0 |
 | fmt | 12.2.1 | 12.2.1 |
+| glaze | 9.1.0 | 9.1.0 |
 | gtest | 1.18.0 | 1.18.0 |
-| nlohmann-json | 3.12.0#2 | 3.12.0#2 |
 | spdlog | 1.17.0#1 | 1.17.0#1 |
 | zlib | 1.4 | 1.4 |
 | vcpkg-cmake | 2026-11-09 | 2026-11-09 |
@@ -405,9 +407,9 @@ check-env tests: 21 passed, 0 failed
   两边共有的 9 个端口，版本连端口修订号（`#` 后面的数字）都相同。只在 Linux 上出现的两个：`openssl`（curl 在 Linux 上用它，Windows 上用系统自带的 SSPI），`vcpkg-cmake-get-vars`（openssl 的端口文件会调用它，`vcpkg_cmake_get_vars`）。curl 的特性也不同：Linux 上是 `openssl` 和 `ssl`；Windows 上是 `ssl`、`sspi`，以及 `http2`。`http2` 不属于这一章的清单：Windows 一侧装的是主线当前清单，后面的章节给 curl 加了这个特性，0.5 的清单里没有。
 - 没有做的：
   - 没有在一台干净的机器上验证自举：`curl`、`zip`、`unzip`、`tar`、`make`、`perl` 在这台机器上本来就有，脚本对“缺它们”的行为只用假命令测过。
-  - `autoconf`、`automake`、`libtool` 这台机器上没装，这 5 个库没有它们也编完了，所以没有加进检查。以后有库需要它们再加。
+  - `autoconf`、`automake`、`libtool` 这台机器上没装，这些库没有它们也编完了，所以没有加进检查。以后有库需要它们再加。
   - 只试了 GCC 16，没有试 GCC 15。
-  - 只检查了静态库里的编译器标记；只有头文件的库（nlohmann-json、cli11）没有编译产物可查。
+  - 只检查了静态库里的编译器标记；只有头文件的库（glaze、cli11）没有编译产物可查。
 
 ## 7. 技术资料
 
@@ -450,4 +452,4 @@ check-env tests: 21 passed, 0 failed
 
 ## 11. 下一章预告
 
-下一章 platform-1.3 写 `cmake/platform/linux.cmake` 和预设：C++20、`-Wall -Wextra -Werror`、`compile_commands.json`、sanitizer 选项，预设有 debug、release、asan，预设里接入这一章的 vcpkg 工具链和 `x64-linux-gcc`，用 `find_package` 找到这一章装好的库。0.5 的代码里 `config::Get` 和 `config::ExeDirectory` 在 Linux 上还是 `#error`，所以下一章还要补上能编过的最小 Linux 分支，才能做一次完整构建并跑通测试。
+下一章 platform-1.3 写 `cmake/platform/linux.cmake` 和预设：C++20、`-Wall -Wextra -Werror`、`compile_commands.json`、sanitizer 选项，预设有 debug、release、asan，预设里接入这一章的 vcpkg 工具链和 `x64-linux-gcc`，用 `find_package` 找到这一章装好的库。0.5 的代码里 `core::config::Get` 和 `core::config::ExeDirectory` 在 Linux 上还是 `#error`，所以下一章还要补上能编过的最小 Linux 分支，才能做一次完整构建并跑通测试。

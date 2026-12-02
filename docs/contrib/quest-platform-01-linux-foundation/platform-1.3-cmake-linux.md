@@ -2,8 +2,8 @@
 
 - 状态：已验证 ｜ 类型：支线 ｜ 分支：`quest/platform-01-linux-foundation`（支线不打 tag，用 `git log quest/platform-01-linux-foundation --grep="^chapter-platform-1.3"` 定位本章提交）
 - 所属支线：[支线 platform-01：Linux 阶段 0](README.md)
-- 可开始于：主线 [0.6 检测 GPU 与 CUDA 驱动](../../tutorial/phase-00-toolchain/0.6-gpu-check.md)
-- 一句话目标：在主线已拆分的基础上新增 `cmake/platform/linux.cmake` 和 `linux-debug`、`linux-release`、`linux-asan` 三个预设，接入 platform-1.2 的 vcpkg 和固定的 `g++-16`；补上能编过的最小 Linux 分支（`config::Get` 读环境变量，`config::ExeDirectory` 读 `/proc/self/exe`，测试里的环境变量改成可移植的写法），做一次完整构建，42 个测试通过，程序输出已加载的配置项名称
+- 可开始于：主线 [0.7 模块化](../../tutorial/phase-00-toolchain/0.7-modules.md)
+- 一句话目标：在主线已拆分的基础上新增 `cmake/platform/linux.cmake` 和 `linux-debug`、`linux-release`、`linux-asan` 三个预设，接入 platform-1.2 的 vcpkg 和固定的 `g++-16`；补上能编过的最小 Linux 分支（`core::config::Get` 读环境变量，`core::config::ExeDirectory` 读 `/proc/self/exe`，测试里的环境变量改成可移植的写法），做一次完整构建，42 个测试通过，程序输出已加载的配置项名称
 
 ## 1. 本章目标与成果
 
@@ -13,9 +13,9 @@ platform-1.2 把库装好了，但项目本身还不能在 Linux 上构建：没
 
 - `cmake/platform/linux.cmake`：只接受 GCC；`-Wall -Wextra -Werror`；一个 sanitizer 开关；用 `find_package` 找 vcpkg 装好的库；顶层要求的变量和函数。
 - `cmake/presets/linux.json`：`linux-debug`、`linux-release`、`linux-asan` 三个预设，各有配置、构建和测试三部分；接入 vcpkg 的工具链、三元组 `x64-linux-gcc` 和固定的编译器。
-- 最小移植：`config::Get` 用 `getenv`，`config::ExeDirectory` 读 `/proc/self/exe`，换掉原来的两处 `#error`。
+- 最小移植：`core::config::Get` 用 `getenv`，`core::config::ExeDirectory` 读 `/proc/self/exe`，换掉原来的两处 `#error`。
 - 一个可移植的 `SetEnv`（`tests/env_util.h`），让 `test_config` 和 `test_options` 在 Linux 上能编能跑。
-- `linux-debug` 和 `linux-release` 构建没有任何警告，42 个测试全部通过；程序能输出已加载的配置项名称，能找到可执行文件旁边的 `config.toml`。
+- `linux-debug` 和 `linux-release` 构建没有任何警告，43 个测试全部通过；程序能输出已加载的配置项名称，能找到可执行文件旁边的 `config.toml`。
 - `linux-asan` 能构建并运行，`-fsanitize=address,undefined` 同时出现在编译和链接选项里。用它正式跑测试是 platform-1.4。
 
 先看效果：还没有 Linux 的平台文件时，在 Linux 上配置项目。
@@ -47,7 +47,6 @@ cmake --preset linux-debug
 -- Check for working CXX compiler: /usr/bin/g++-16 - skipped
 -- Detecting CXX compile features
 -- Detecting CXX compile features - done
--- Found nlohmann_json: /home/dreamldx/Projects/ComfyStudy/vcpkg_installed/x64-linux-gcc/share/nlohmann_json/nlohmann_jsonConfig.cmake (found version "3.12.0")
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
 -- Found Threads: TRUE
@@ -65,8 +64,8 @@ cmake --build --preset linux-debug -- -k 0
 ```
 
 ```text
-/home/dreamldx/Projects/ComfyStudy/src/config.cpp:64:2: error: #error "config::Get is not implemented for this platform on this branch"
-/home/dreamldx/Projects/ComfyStudy/src/config.cpp:101:2: error: #error "config::ExeDirectory is not implemented for this platform on this branch"
+/home/dreamldx/Projects/ComfyStudy/src/core/config.cpp:64:2: error: #error "core::config::Get is not implemented for this platform on this branch"
+/home/dreamldx/Projects/ComfyStudy/src/core/config.cpp:101:2: error: #error "core::config::ExeDirectory is not implemented for this platform on this branch"
 /home/dreamldx/Projects/ComfyStudy/tests/test_config.cpp:101:3: error: ‘_putenv_s’ was not declared in this scope; did you mean ‘putenv’?
 /home/dreamldx/Projects/ComfyStudy/tests/test_options.cpp:46:7: error: ‘_putenv_s’ was not declared in this scope; did you mean ‘putenv’?
 ```
@@ -80,18 +79,18 @@ build/linux-debug/bin/comfystudy
 ```
 
 ```text
-[11/14] Linking CXX executable bin/test_options
-[12/14] Linking CXX executable bin/test_logging
+[13/15] Linking CXX executable bin/test_options
+[14/15] Linking CXX executable bin/test_logging
 [13/14] Linking CXX executable bin/test_deps
 [14/14] Linking CXX executable bin/comfystudy
 ```
 
 ```text
-100% tests passed out of 42
+100% tests passed out of 43
 ```
 
 ```text
-ComfyStudy 0.5
+ComfyStudy 0.7
 libcurl/8.23.0 OpenSSL/3.6.5 zlib/1.4
 [warning] no config file found (looked next to the executable and in the current directory); using the environment and the defaults only
 discord_token=(unset)
@@ -142,8 +141,8 @@ AddressSanitizer 和 UndefinedBehaviorSanitizer 要在编译和链接时都加 `
 
 0.5 的代码把系统相关的部分放在 `#if defined(_WIN32)` 里，非 Windows 的分支是 `#error`，意思是“要在别的系统上用，先来这里实现”。本章要实现的只有让项目能编、让测试有意义的最小部分：
 
-- **`config::Get`**：读环境变量，用 `getenv`。`config.h` 里写明“空值当作未设置”，Windows 的实现和 Linux 的都遵守，所以空字符串返回“没有”。
-- **`config::ExeDirectory`**：程序所在的目录，用来找旁边的 `config.toml`。Linux 上 `/proc/self/exe` 是一个符号链接，指向正在运行的可执行文件，读出它再取父目录。读不出来就返回空路径，和 Windows 分支失败时一样。
+- **`core::config::Get`**：读环境变量，用 `getenv`。`config.h` 里写明“空值当作未设置”，Windows 的实现和 Linux 的都遵守，所以空字符串返回“没有”。
+- **`core::config::ExeDirectory`**：程序所在的目录，用来找旁边的 `config.toml`。Linux 上 `/proc/self/exe` 是一个符号链接，指向正在运行的可执行文件，读出它再取父目录。读不出来就返回空路径，和 Windows 分支失败时一样。
 
 别的 Linux 做法，比如按 XDG 规范到 `~/.config` 找配置文件、判断终端是不是支持颜色，这条线上不做。XDG 是新功能而不是移植：现在的程序在 Windows 上也只找可执行文件旁边和当前目录，Linux 上同样够用。终端颜色只有 Windows 专用的 `--dependency-check` 用到，Linux 上没有对应的代码。想给 Linux 加 XDG 目录，见练习 6。
 
@@ -160,11 +159,17 @@ AddressSanitizer 和 UndefinedBehaviorSanitizer 要在编译和链接时都加 `
 1. 新增 `cmake/platform/linux.cmake` 和 `cmake/presets/linux.json`。
 2. `CMakePresets.json`：`include` 里加上 `cmake/presets/linux.json`。
 3. `CMakeLists.txt`：只改了一句注释，“这个分支只有 `windows.cmake`”改成“有 `windows.cmake` 和 `linux.cmake`”。
-4. `src/config.cpp`：两处 `#error` 换成实现。
+4. `src/core/config.cpp`：两处 `#error` 换成实现。
 5. 新增 `tests/env_util.h`；`tests/test_config.cpp`、`tests/test_options.cpp` 改用它，`test_config` 里对可执行文件名的期望按系统决定。
 6. 分支的 `README.md`：加上本章，更新构建与运行。
 
 Windows 的文件除了 `CMakePresets.json` 多包含一个文件，都没有动。
+
+**涉及的模块：**
+
+| 模块 | 本章动了什么 |
+|---|---|
+| `core` | `core::config::Get` 和 `core::config::ExeDirectory` 的 Linux 分支（`src/core/config.cpp`） |
 
 ## 4. 关键代码讲解
 
@@ -194,7 +199,7 @@ endif()
 <!-- src: cmake/platform/linux.cmake#L20-L38 -->
 ```cmake
 # Third-party libraries come from vcpkg (see vcpkg.json); the preset points CMake at its toolchain file.
-find_package(nlohmann_json CONFIG REQUIRED)
+find_package(glaze CONFIG REQUIRED)
 find_package(CURL CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
@@ -280,7 +285,7 @@ endfunction()
 
 ### 4.3 两个函数的 Linux 分支
 
-<!-- src: src/config.cpp#L53-L70 -->
+<!-- src: src/core/config.cpp#L53-L70 -->
 ```cpp
 std::optional<std::string> Get(std::string_view env_name) {
   std::string value;
@@ -304,7 +309,7 @@ std::optional<std::string> Get(std::string_view env_name) {
 
 非 Windows 的分支就是三行：`getenv`，没有就返回“没有”，有就拿到字符串。空值由下面共用的 `if (value.empty())` 处理，所以 Windows 和 Linux 的行为一致。
 
-<!-- src: src/config.cpp#L89-L109 -->
+<!-- src: src/core/config.cpp#L89-L109 -->
 ```cpp
 std::filesystem::path ExeDirectory() {
 #if defined(_WIN32)
@@ -357,7 +362,7 @@ inline void SetEnv(const char* name, const char* value) {
 <!-- src: tests/test_config.cpp#L110-L118 -->
 ```cpp
 TEST(ConfigPaths, ExeDirectoryContainsThisTestProgram) {
-  const std::filesystem::path dir = config::ExeDirectory();
+  const std::filesystem::path dir = core::config::ExeDirectory();
   EXPECT_TRUE(std::filesystem::is_directory(dir));
 #if defined(_WIN32)
   EXPECT_TRUE(std::filesystem::exists(dir / "test_config.exe"));
@@ -376,8 +381,8 @@ TEST(ConfigPaths, ExeDirectoryContainsThisTestProgram) {
 class OptionsTest : public testing::Test {
  protected:
   void SetUp() override {
-    for (const config::Key& key : config::KnownKeys()) {
-      saved_.emplace_back(key.env, config::Get(key.env));
+    for (const core::config::Key& key : core::config::KnownKeys()) {
+      saved_.emplace_back(key.env, core::config::Get(key.env));
       SetEnv(key.env.c_str(), "");
     }
   }
@@ -426,12 +431,12 @@ cmake --preset linux-asan && cmake --build --preset linux-asan
 
 ## 6. 验证
 
-- `ctest --preset linux-debug`：42 个测试全部通过，它们来自五个测试程序（`test_greeting`、`test_deps`、`test_logging`、`test_options`、`test_config`）。Windows 上有的 `test_dll_info`、`check_dlls`、`dependency_check` 在 Linux 上不存在。
-- 构建没有警告：`linux-debug`、`linux-release`、`linux-asan` 三个预设，构建日志里 `warning:` 和 `error:` 都是 0 行。`linux-release` 的 `ctest` 也是 42 个全过。
+- `ctest --preset linux-debug`：43 个测试全部通过（其中一个是 `gpu_probe`），它们来自五个测试程序（`test_greeting`、`test_deps`、`test_logging`、`test_options`、`test_config`）。Windows 上有的 `test_dll_info`、`check_dlls`、`dependency_check` 在 Linux 上不存在。
+- 构建没有警告：`linux-debug`、`linux-release`、`linux-asan` 三个预设，构建日志里 `warning:` 和 `error:` 都是 0 行。`linux-release` 的 `ctest` 也是 43 个全过。
 - 编译器确实是 GCC 16：`CMakeFiles/*/CMakeCXXCompiler.cmake` 里记的是 `/usr/bin/g++-16`；`CMakeCache.txt` 里 `VCPKG_TARGET_TRIPLET` 是 `x64-linux-gcc`，`VCPKG_CHAINLOAD_TOOLCHAIN_FILE` 指向项目里的 `linux-gcc.cmake`；`readelf -p .comment build/linux-debug/bin/comfystudy` 读到 `GCC: (Debian 16.2.0-5) 16.2.0`。`compile_commands.json` 已生成。
 - 运行程序：无参数时输出问候、libcurl 版本和八个配置项名称；`LLM_MODEL=test-model` 能覆盖默认值；`config.toml` 放在可执行文件旁边能被找到并加载。
 - 改动检验（两个）：
-  - 把 `ExeDirectory` 的 Linux 分支临时改成返回空路径：`ConfigPaths.ExeDirectoryContainsThisTestProgram` 失败，其余通过。改回后 42 个全过。
+  - 把 `ExeDirectory` 的 Linux 分支临时改成返回空路径：`ConfigPaths.ExeDirectoryContainsThisTestProgram` 失败，其余通过。改回后 43 个全过。
   - 把工具链文件里的主版本临时改成 15（没有 `g++-15`）：配置失败，vcpkg 报 `error: while detecting compiler information`。改回去。
 - sanitizer 预设：`build/linux-asan` 的缓存里 `COMFYSTUDY_SANITIZE` 是 `address,undefined`；`compile_commands.json` 里的编译命令带 `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all`；`build.ninja` 里每个目标的 `LINK_FLAGS` 都以 `-fsanitize=address,undefined` 开头；`ldd` 显示 `comfystudy` 加载了 `libasan.so.8` 和 `libubsan.so.1`，而 debug 版的 `comfystudy` 一个也没有。程序在 sanitizer 下能正常运行。顺手在这个预设下跑了一次 `ctest`，42 个也通过了，怎么把它当成正式的一步和怎么处理结果，是 platform-1.4。
 - Windows 一侧：`scripts/dev.ps1 cmake --list-presets` 只列出 `windows-debug`、`windows-release`、`windows-vs`；在这个分支上 `cmake --preset windows-debug` 配置成功，构建没有警告，`ctest` 62 个全部通过。
@@ -463,7 +468,7 @@ cmake --preset linux-asan && cmake --build --preset linux-asan
 
 **移植前的构建里，一个 `#error` 会带出一串连带错误。** 上面的“先看效果”里，`config.cpp` 实际报了四条：两条 `#error`，另外两条是 `unused parameter` 和 `no return statement`，因为 `#error` 之后函数是空的，在 `-Wextra -Werror` 下成了错误。看第一条就够了，修好之后连带的就没了。
 
-**环境变量“设成空”和“没有”在 Linux 上是两回事。** Windows 的 `_putenv_s(name, "")` 会删掉变量，Linux 的 `setenv(name, "", 1)` 只是把它设成空字符串。`config::Get` 把空值当作没有，所以对程序来说没有区别；但测试辅助函数 `SetEnv` 要自己保证“空值就删除”，这样 Windows 和 Linux 上的测试起点是一样的。
+**环境变量“设成空”和“没有”在 Linux 上是两回事。** Windows 的 `_putenv_s(name, "")` 会删掉变量，Linux 的 `setenv(name, "", 1)` 只是把它设成空字符串。`core::config::Get` 把空值当作没有，所以对程序来说没有区别；但测试辅助函数 `SetEnv` 要自己保证“空值就删除”，这样 Windows 和 Linux 上的测试起点是一样的。
 
 **sanitizer 下的可执行文件依赖 `libasan.so` 和 `libubsan.so`。** 它们是动态库，来自 GCC 的包。换一台机器运行 `linux-asan` 构建出的程序，要有对应版本的这两个库。
 
@@ -476,7 +481,7 @@ cmake --preset linux-asan && cmake --build --preset linux-asan
 3. 不改预设，直接在命令行里用 `-DCOMFYSTUDY_SANITIZE=undefined` 配置一个只有 UBSan 的构建目录，确认编译和链接选项都变了。
 4. 用 `readlink` 系统调用重写 `ExeDirectory` 的 Linux 分支，测试要保持通过。和 `std::filesystem::read_symlink` 比，哪个更适合这个项目？
 5. 在 `comfystudy_platform_tests()` 里加一个只在 Linux 上存在的测试：运行 `comfystudy` 并检查输出里有 `llm_model=`。
-6. 让 Linux 也到 `$XDG_CONFIG_HOME/comfystudy/`（没设置时是 `~/.config/comfystudy/`）找配置文件：改 `config::ConfigCandidates`，先写测试，决定它排在“可执行文件旁边”和“当前目录”的哪个位置，并想一想为什么。Windows 上要不要也加一个对应的目录？
+6. 让 Linux 也到 `$XDG_CONFIG_HOME/comfystudy/`（没设置时是 `~/.config/comfystudy/`）找配置文件：改 `core::config::ConfigCandidates`，先写测试，决定它排在“可执行文件旁边”和“当前目录”的哪个位置，并想一想为什么。Windows 上要不要也加一个对应的目录？
 
 ## 10. 支线
 
@@ -484,4 +489,4 @@ cmake --preset linux-asan && cmake --build --preset linux-asan
 
 ## 11. 下一章预告
 
-下一章 platform-1.4 在 `linux-asan` 预设下正式跑测试。这一章已经顺手跑过一次，42 个测试通过；下一章要把它做成一个明确的步骤，看清 sanitizer 的输出、泄漏检测的行为，以及用 CTest 和 GoogleTest 组织这一步。
+下一章 platform-1.4 在 `linux-asan` 预设下正式跑测试。这一章已经顺手跑过一次：43 个测试里 42 个通过，`gpu_probe` 失败（`error: cuInit returned 2`，platform-1.5 讲原因并修好）；下一章要把它做成一个明确的步骤，看清 sanitizer 的输出、泄漏检测的行为，以及用 CTest 和 GoogleTest 组织这一步。

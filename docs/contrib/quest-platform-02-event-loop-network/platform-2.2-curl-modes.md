@@ -14,7 +14,7 @@
 做完后你会得到：
 
 - 每个请求各阶段的耗时：域名解析、建立连接、TLS 握手、首字节、总耗时，以及这个请求有没有建立新连接。
-- libcurl 三种接口的封装：`http::Session`（easy：保留句柄，复用连接）、`http::PostMany`（multi：一个线程里同时发许多个请求）、`http::Share`（share：让多个线程的句柄共享缓存）。
+- libcurl 三种接口的封装：`network::Session`（easy：保留句柄，复用连接）、`network::PostMany`（multi：一个线程里同时发许多个请求）、`network::Share`（share：让多个线程的句柄共享缓存）。
 - 三个协程客户端，签名相同，都是 `awaitable<Response> Post(PostRequest)`：
   - 线程池方案，`PoolClient`：阻塞的请求放进线程池，每个线程有自己的 `Session`。
   - curl 线程方案，`CurlThreadClient`：一个专门的线程跑 `curl_multi_poll`，所有请求挂在同一个 multi 句柄上。
@@ -70,12 +70,12 @@
 
 1. 积木：
    - `vcpkg.json`：curl 加上 `http2` 特性（会多装 nghttp2）。
-   - `src/http_client.h`、`src/http_client.cpp`：新增 `Timing`、`Version`、`Session`、`Share`、`PostMany`；`Options` 新增 `version` 和 `share`；`Response` 新增 `timing`。
+   - `src/network/http_client.h`、`src/network/http_client.cpp`：新增 `Timing`、`Version`、`Session`、`Share`、`PostMany`；`Options` 新增 `version` 和 `share`；`Response` 新增 `timing`。
    - `tests/test_http_modes.cpp`：9 个测试。
 2. 第一版基准：`bench/curl_bench.cpp`，新目标 `curl_bench`。
 3. 三个协程客户端：
-   - `src/curl_support.h`：几个文件共用的 libcurl 辅助代码，从 `http_client.cpp` 里搬出来。
-   - `src/async_http.h`、`src/async_http.cpp`：`PoolClient`、`CurlThreadClient`、`SocketClient`。
+   - `src/network/curl_support.h`：几个文件共用的 libcurl 辅助代码，从 `http_client.cpp` 里搬出来。
+   - `src/network/async_http.h`、`src/network/async_http.cpp`：`PoolClient`、`CurlThreadClient`、`SocketClient`。
    - `tests/test_async_http.cpp`：23 个测试。
    - `CMakeLists.txt`：`async_http.cpp` 进了核心库，核心库链接 `comfystudy_asio`；`scripts/check-build.ps1`：编译和链接命令的数量随之改成 25 和 15。
 4. 基准加上三个协程客户端和三个探测：`curl_bench probe`、`idle`、`stream`。
@@ -83,7 +83,13 @@
 6. 把三个协程客户端在 README 和基准里的代号换成名字。
 7. README 里不再描述旧的主线 `Post`（主线 1.1 现在是 `Transport`）。
 
-每个提交同时更新了分支根目录的 `README.md`。这些提交接在重写后的主线 1.1 上：`Transport`、`MakeCurlTransport` 和它们的测试原样保留，本章的代码和它们并排放着，不替换它们。本章留下一个阻塞的 `http::Post`（每次新建句柄，一次发一个请求），测试和基准要用它做基线。
+每个提交同时更新了分支根目录的 `README.md`。这些提交接在重写后的主线 1.1 上：`Transport`、`MakeCurlTransport` 和它们的测试原样保留，本章的代码和它们并排放着，不替换它们。本章留下一个阻塞的 `network::Post`（每次新建句柄，一次发一个请求），测试和基准要用它做基线。
+
+**涉及的模块：**
+
+| 模块 | 本章动了什么 |
+|---|---|
+| `network` | `http_client` 加 `Session`、`Share`、`PostMany`、计时和 HTTP/2 选项；新增 `async_http`（三个协程客户端）和 `curl_support.h`；新增测试 `test_http_modes`、`test_async_http` |
 
 ## 4. 关键代码讲解
 
@@ -91,7 +97,7 @@
 
 `Timing` 放在 `Response` 里，每个请求都带着：
 
-<!-- src: src/http_client.h#L43-L55 -->
+<!-- src: src/network/http_client.h#L43-L55 -->
 ```cpp
 // How long each phase of a request took, as libcurl reports it. The times are cumulative: each one
 // counts from the start of the request, so the time a phase took on its own is the difference to
@@ -110,7 +116,7 @@ struct Timing {
 
 请求结束时从句柄里读出来（`_T` 结尾的是 libcurl 提供的微秒版本，不会丢精度）：
 
-<!-- src: src/curl_support.h#L134-L151 -->
+<!-- src: src/network/curl_support.h#L134-L151 -->
 ```cpp
 // Reads the status and the timings of a finished transfer.
 inline Response CollectResponse(CURL* handle, std::string body) {
@@ -134,9 +140,9 @@ inline Response CollectResponse(CURL* handle, std::string body) {
 
 ### 4.2 easy：保留句柄就能复用连接
 
-`Session` 把一个句柄留在对象里，连接在句柄的缓存里，下一次请求同一个主机时直接用。本章留下的阻塞版 `http::Post` 只是“新建一个 `Session`，用一次”：
+`Session` 把一个句柄留在对象里，连接在句柄的缓存里，下一次请求同一个主机时直接用。本章留下的阻塞版 `network::Post` 只是“新建一个 `Session`，用一次”：
 
-<!-- src: src/http_client.cpp#L18-L31 -->
+<!-- src: src/network/http_client.cpp#L18-L31 -->
 ```cpp
 struct Session::Impl {
   // The Transfer comes first, so it is destroyed AFTER the handle: while a handle is cleaned up,
@@ -160,7 +166,7 @@ Session::Session(Options options) : impl_(std::make_unique<Impl>()) {
 
 `PostMany` 的主循环是 multi 接口的标准写法：`curl_multi_perform` 推进所有传输，`curl_multi_info_read` 取出完成的，`curl_multi_poll` 在没事可做时睡觉。每个句柄用 `CURLOPT_PRIVATE` 记着自己对应第几个请求，完成的消息里就能找回来。
 
-<!-- src: src/http_client.cpp#L158-L199 -->
+<!-- src: src/network/http_client.cpp#L158-L199 -->
 ```cpp
   start_more();
   while (!running.empty()) {
@@ -212,7 +218,7 @@ Session::Session(Options options) : impl_(std::make_unique<Impl>()) {
 
 `Share` 共享 DNS 缓存和 TLS 会话，不共享连接缓存。多线程使用时 libcurl 会回调加锁和解锁，锁由我们提供：
 
-<!-- src: src/http_client.cpp#L76-L90 -->
+<!-- src: src/network/http_client.cpp#L76-L90 -->
 ```cpp
 Share::Share() : impl_(std::make_unique<Impl>()) {
   EnsureGlobalInit();
@@ -237,7 +243,7 @@ Share::Share() : impl_(std::make_unique<Impl>()) {
 
 三个客户端里 curl 线程方案和 socket_action 方案都要把“请求结束了”这件事交给暂停着的协程。`Suspend` 做这件事：
 
-<!-- src: src/async_http.cpp#L28-L48 -->
+<!-- src: src/network/async_http.cpp#L28-L48 -->
 ```cpp
 template <class Start>
 asio::awaitable<Response> Suspend(Start start) {
@@ -266,7 +272,7 @@ asio::awaitable<Response> Suspend(Start start) {
 
 ### 4.6 线程池方案：`PoolClient`
 
-<!-- src: src/async_http.cpp#L67-L111 -->
+<!-- src: src/network/async_http.cpp#L67-L111 -->
 ```cpp
 struct PoolClient::Impl {
   Impl(std::size_t threads, Options o) : options(std::move(o)), pool(threads) {
@@ -308,7 +314,7 @@ PoolClient::~PoolClient() = default;
 
 asio::awaitable<Response> PoolClient::Post(PostRequest request) {
   Impl* impl = impl_.get();
-  co_return co_await comfystudy::loop::OnPool(impl->pool, [impl, request = std::move(request)]() -> Response {
+  co_return co_await network::loop::OnPool(impl->pool, [impl, request = std::move(request)]() -> Response {
     Impl::Lease lease(*impl);
     return lease.session().Post(request.url, request.headers, request.body);
   });
@@ -321,7 +327,7 @@ asio::awaitable<Response> PoolClient::Post(PostRequest request) {
 
 协程这一侧把请求放进队列，登记取消的动作，叫醒 curl 线程：
 
-<!-- src: src/async_http.cpp#L242-L266 -->
+<!-- src: src/network/async_http.cpp#L242-L266 -->
 ```cpp
 asio::awaitable<Response> CurlThreadClient::Post(PostRequest request) {
   Impl* impl = impl_.get();
@@ -352,7 +358,7 @@ asio::awaitable<Response> CurlThreadClient::Post(PostRequest request) {
 
 curl 线程这一侧的循环：每一轮先取出新请求和要取消的请求，加进 multi 句柄或摘掉，然后推进传输、收结果，最后在 `curl_multi_poll` 里睡觉，直到有传输要处理，或者被 `curl_multi_wakeup` 叫醒：
 
-<!-- src: src/async_http.cpp#L167-L177 -->
+<!-- src: src/network/async_http.cpp#L167-L177 -->
 ```cpp
   void Run() {
     for (;;) {
@@ -373,7 +379,7 @@ curl 线程这一侧的循环：每一轮先取出新请求和要取消的请求
 
 libcurl 通过两个回调把工作交给我们：
 
-<!-- src: src/async_http.cpp#L312-L338 -->
+<!-- src: src/network/async_http.cpp#L312-L338 -->
 ```cpp
   static int OnSocket(CURL*, curl_socket_t s, int what, void* user, void*) {
     auto* self = static_cast<Impl*>(user);
@@ -408,7 +414,7 @@ libcurl 通过两个回调把工作交给我们：
 
 监视的具体做法：
 
-<!-- src: src/async_http.cpp#L357-L391 -->
+<!-- src: src/network/async_http.cpp#L357-L391 -->
 ```cpp
   void Watch(curl_socket_t s, const std::shared_ptr<Sock>& sock) {
     if (sock->want_read && !sock->waiting_read) {
@@ -451,7 +457,7 @@ libcurl 通过两个回调把工作交给我们：
 
 通知 libcurl 之后，收取完成的传输：
 
-<!-- src: src/async_http.cpp#L395-L415 -->
+<!-- src: src/network/async_http.cpp#L395-L415 -->
 ```cpp
   void Act(curl_socket_t s, int events) {
     int still_running = 0;
@@ -486,7 +492,7 @@ TYPED_TEST(AsyncHttpTest, TwentyRequestsAtTheSameTimeEachGetTheirOwnAnswer) {
   auto client = this->MakeClient();
   std::vector<std::optional<std::string>> bodies(20);
   auto job = [&](int i) -> asio::awaitable<void> {
-    const http::Response response = co_await client->Post(this->Request("/slow?ms=300", "answer " + std::to_string(i)));
+    const network::Response response = co_await client->Post(this->Request("/slow?ms=300", "answer " + std::to_string(i)));
     bodies[static_cast<std::size_t>(i)] = response.body;
   };
   const auto start = loop::Clock::now();
@@ -509,7 +515,7 @@ TYPED_TEST(InterruptibleTest, CancellingTheCoroutineCancelsTheRequest) {
   const auto start = loop::Clock::now();
   auto answer = asio::co_spawn(
       this->io_,
-      [&]() -> asio::awaitable<http::Response> { co_return co_await client->Post(this->Request("/slow?ms=1500", "x")); },
+      [&]() -> asio::awaitable<network::Response> { co_return co_await client->Post(this->Request("/slow?ms=1500", "x")); },
       asio::bind_cancellation_slot(signal.slot(), asio::use_future));
   asio::steady_timer later(this->io_, 100ms);
   later.async_wait([&](const boost::system::error_code&) { signal.emit(asio::cancellation_type::all); });
@@ -529,7 +535,7 @@ TYPED_TEST(InterruptibleTest, CancellingTheCoroutineCancelsTheRequest) {
 <!-- src: bench/curl_bench.cpp#L173-L186 -->
 ```cpp
 template <typename Client>
-Results Async(Client& client, boost::asio::io_context& io, const std::vector<http::PostRequest>& requests) {
+Results Async(Client& client, boost::asio::io_context& io, const std::vector<network::PostRequest>& requests) {
   Results results(requests.size());
   auto job = [&](std::size_t i) -> boost::asio::awaitable<void> {
     try {
@@ -680,16 +686,16 @@ build\windows-release\bin\curl_bench.exe mux 12,50,100 --llm_provider anthropic
 <!-- src: bench/curl_bench.cpp#L512-L530 -->
 ```cpp
   boost::asio::io_context io;
-  http::Options options;
+  network::Options options;
   options.version = version;
-  http::CurlThreadClient client(options);
+  network::CurlThreadClient client(options);
   std::vector<Span> spans(requests.size());
   const auto t0 = Clock::now();
   auto since = [&](Clock::time_point t) { return std::chrono::duration<double, std::milli>(t - t0).count(); };
   auto job = [&](std::size_t i) -> boost::asio::awaitable<void> {
     spans[i].start = since(Clock::now());
     try {
-      const http::Response r = co_await client.Post(requests[i]);
+      const network::Response r = co_await client.Post(requests[i]);
       spans[i].status = r.status;
       spans[i].connections = r.timing.new_connections;
     } catch (const std::exception&) {

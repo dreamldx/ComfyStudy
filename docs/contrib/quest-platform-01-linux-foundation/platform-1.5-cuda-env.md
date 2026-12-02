@@ -2,7 +2,7 @@
 
 - 状态：已验证 ｜ 类型：支线 ｜ 分支：`quest/platform-01-linux-foundation`（支线不打 tag，用 `git log quest/platform-01-linux-foundation --grep="^chapter-platform-1.5"` 定位本章提交）
 - 所属支线：[支线 platform-01：Linux 阶段 0](README.md)
-- 可开始于：主线 [0.6 检测 GPU 与 CUDA 驱动](../../tutorial/phase-00-toolchain/0.6-gpu-check.md)
+- 可开始于：主线 [0.7 模块化](../../tutorial/phase-00-toolchain/0.7-modules.md)
 - 一句话目标：确认 Linux 机器上的程序能用上显卡，只检查驱动这一层：复用主线 0.6 的探针 `tools/gpu-probe`，给 `check-env.sh` 加 `--gpu`，并让 `linux-asan` 的测试在 AddressSanitizer 下也能初始化 CUDA 驱动（`protect_shadow_gap=0`）；不装 CUDA 工具包和 cuDNN，用到时再装
 
 ## 1. 本章目标与成果
@@ -61,6 +61,8 @@ git show --stat $(git log quest/platform-01-linux-foundation --grep="^chapter-pl
 - 修改 `cmake/toolchains/linux-gcc.cmake`：只去掉一条关于 `nvcc` 的注释。
 - 修改 `README.md`：起点改成主线 tag `chapter-0.6-gpu-check`，加这一章。
 - 探针 `tools/gpu-probe/` 和主 `CMakeLists.txt` 里加入它的那一行，来自主线 0.6，本章不改。
+
+**涉及的模块：** 没有。本章只改脚本和构建文件，不动 `src/` 里的模块。
 
 ## 4. 关键代码讲解
 

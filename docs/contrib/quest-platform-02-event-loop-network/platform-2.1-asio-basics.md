@@ -16,7 +16,7 @@
 做完后你会得到：
 
 - 对 Boost.Asio 的 `io_context`、`post`、`strand` 和 C++20 协程有一个准确的印象，知道回调写法的问题在哪里，协程怎么把它写成顺序的代码。
-- `src/event_loop.h`，一个只有头文件的小工具集：
+- `src/network/event_loop.h`，一个只有头文件的小工具集：
   - `Sleeper`：所有“等一会儿”都经过它，测试里可以换成手动推进的时钟。
   - `WithTimeout` 和 `Deadline`：给一个操作加超时；让一个请求的所有步骤共用一个截止时间。
   - `Executors` 和 `OnPool`：事件循环、阻塞线程池、GPU 线程三个执行器，以及“切过去干活再回来”。
@@ -86,15 +86,21 @@ Asio 的每个异步操作都可以被取消：取消之后操作会以 `operati
    - `cmake/platform/windows.cmake`：`find_package(boost_asio)`。
    - `CMakeLists.txt`：新增接口目标 `comfystudy_asio`（链接 `Boost::asio`，定义 `_WIN32_WINNT=0x0A00` 和 `BOOST_ASIO_NO_DEPRECATED`），新增可执行目标 `asio_demo`。
    - `scripts/check-build.ps1`：编译和链接命令的数量随之改成 20 和 12。
-2. 库代码：`src/event_loop.h`。
+2. 库代码：`src/network/event_loop.h`。
 3. 演示和测试：`demo/asio_demo.cpp`、`tests/test_asio_basics.cpp`、`tests/CMakeLists.txt`。
 4. 分支的 `README.md`：换成这条支线自己的说明，列出到本章为止实现了什么，并链接到本章。
+
+**涉及的模块：**
+
+| 模块 | 本章动了什么 |
+|---|---|
+| `network` | 新增 `src/network/event_loop.h`（命名空间 `network::loop`）：定时器、超时、执行器、strand 的用法 |
 
 ## 4. 关键代码讲解
 
 ### 4.1 Sleeper：所有等待的入口
 
-<!-- src: src/event_loop.h#L40-L57 -->
+<!-- src: src/network/event_loop.h#L40-L57 -->
 ```cpp
 // Everything that waits goes through a Sleeper, so a test can replace the clock.
 class Sleeper {
@@ -120,7 +126,7 @@ class SteadySleeper final : public Sleeper {
 
 手动推进的版本：
 
-<!-- src: src/event_loop.h#L59-L101 -->
+<!-- src: src/network/event_loop.h#L59-L101 -->
 ```cpp
 // A clock that only moves when the test says so. Advance() wakes every sleeper whose time has come;
 // the woken coroutines run the next time the io_context runs (io.poll()).
@@ -173,7 +179,7 @@ class ManualSleeper final : public Sleeper {
 
 ### 4.2 WithTimeout 和 Deadline
 
-<!-- src: src/event_loop.h#L105-L112 -->
+<!-- src: src/network/event_loop.h#L105-L112 -->
 ```cpp
 // Runs `op`; if it takes longer than `limit`, cancels it and throws TimeoutError.
 template <class T>
@@ -187,7 +193,7 @@ asio::awaitable<T> WithTimeout(Sleeper& sleeper, Millis limit, asio::awaitable<T
 
 `op || sleeper.SleepFor(limit)` 返回一个 `variant`，下标 0 是操作先结束，下标 1 是定时器先到。输的那一个已经被取消了，所以不会留下后台还在跑的操作。
 
-<!-- src: src/event_loop.h#L114-L129 -->
+<!-- src: src/network/event_loop.h#L114-L129 -->
 ```cpp
 // A point in time that a whole request has to finish by. Every step of the request asks how much
 // time is left, so a request made of several steps shares one budget.
@@ -211,7 +217,7 @@ class Deadline {
 
 ### 4.3 Executors 和 OnPool
 
-<!-- src: src/event_loop.h#L152-L179 -->
+<!-- src: src/network/event_loop.h#L152-L179 -->
 ```cpp
 // The three places work runs: the event loop (network I/O, timers), a pool for calls that block
 // (SQLite, a blocking HTTP call), and one thread for the GPU (it does one thing at a time).
@@ -247,7 +253,7 @@ asio::awaitable<std::invoke_result_t<F&>> OnPool(asio::thread_pool& pool, F work
 
 ### 4.4 TaskGroup
 
-<!-- src: src/event_loop.h#L183-L225 -->
+<!-- src: src/network/event_loop.h#L183-L225 -->
 ```cpp
 // Tasks that belong together: start them, ask all of them to stop, wait until they are gone. Join()
 // before the group is destroyed, because the tasks hold a pointer to it.
@@ -296,7 +302,7 @@ class TaskGroup {
 
 `Spawn` 给每个任务一个自己的 `cancellation_signal`，绑在 `co_spawn` 的完成处理器上。`CancelAll` 对每个任务 `emit`，每个任务当前等的那个操作被取消，任务以 `operation_aborted` 结束。注意 `CancelAll` 先复制了一份列表，因为任务结束会改动原来的列表。
 
-<!-- src: src/event_loop.h#L232-L252 -->
+<!-- src: src/network/event_loop.h#L232-L252 -->
 ```cpp
   void Finished(const std::shared_ptr<Entry>& entry, std::exception_ptr error) {
     for (auto it = entries_.begin(); it != entries_.end(); ++it) {
@@ -470,7 +476,7 @@ event loop again: thread 49780
 
 ## 6. 验证
 
-- `ctest`：112 个测试通过，其中新增的 19 个在 `test_asio_basics` 里：
+- `ctest`：129 个测试通过，其中新增的 19 个在 `test_asio_basics` 里：
   - 同一件事的回调写法和协程写法按同样的顺序做完；定时器按到期时间而不是创建顺序触发；从别的线程 `post` 进来的函数在事件循环的线程里运行。
   - 20 个睡眠在一个线程里一起醒来（手动时钟）；真实时钟下 20 个 60 毫秒的睡眠大约一次睡眠的时间做完，不是 20 次的总和。
   - 超时返回值、超时抛出并取消慢的那一个、`cancellation_signal` 让睡眠立刻结束。

@@ -2,12 +2,12 @@
 
 - 状态：已验证 ｜ 类型：支线 ｜ 分支：`quest/platform-01-linux-foundation`（支线不打 tag，用 `git log quest/platform-01-linux-foundation --grep="^chapter-platform-1.4"` 定位本章提交）
 - 所属支线：[支线 platform-01：Linux 阶段 0](README.md)
-- 可开始于：主线 [0.6 检测 GPU 与 CUDA 驱动](../../tutorial/phase-00-toolchain/0.6-gpu-check.md)
+- 可开始于：主线 [0.7 模块化](../../tutorial/phase-00-toolchain/0.7-modules.md)
 - 一句话目标：证明 `linux-asan` 下的测试通过是有意义的：写一个“金丝雀”程序，故意触发 11 种错误（堆越界、释放后使用、栈越界、返回后使用栈变量、全局越界、重复释放、泄漏、整数溢出、移位过大、除以零、空指针），每种错误一个测试，只有 sanitizer 报告了才通过；在 `linux-asan` 测试预设里设 `UBSAN_OPTIONS` 和 `ASAN_OPTIONS`；讲清怎么读 ASan、UBSan 和 LeakSanitizer 的报告
 
 ## 1. 本章目标与成果
 
-platform-1.3 里已经顺手跑过一次 `ctest --preset linux-asan`，42 个测试都通过了。问题在于，“通过”说明不了什么：代码没有问题，和 sanitizer 根本没生效（选项没传到，或者被环境变量关掉了，或者泄漏检测没开），结果看起来一模一样。本章要解决的就是这个：证明 sanitizer 真的能抓到错误，并且学会读它的报告。
+platform-1.3 里已经顺手跑过一次 `ctest --preset linux-asan`：43 个测试里 42 个通过，`gpu_probe` 失败（`error: cuInit returned 2`，原因和修法在 platform-1.5）。问题在于，“通过”说明不了什么：代码没有问题，和 sanitizer 根本没生效（选项没传到，或者被环境变量关掉了，或者泄漏检测没开），结果看起来一模一样。本章要解决的就是这个：证明 sanitizer 真的能抓到错误，并且学会读它的报告。
 
 做法是“金丝雀”：一个故意写错的小程序，每次运行触发一种真实的错误；每种错误对应一个测试，只有 sanitizer 报告了这个错误，测试才算通过。如果哪天 sanitizer 没生效，对应的金丝雀会失败。
 
@@ -16,7 +16,7 @@ platform-1.3 里已经顺手跑过一次 `ctest --preset linux-asan`，42 个测
 - `tests/sanitizer_canaries.cpp`：按参数触发 11 种错误：堆越界、释放后使用、栈越界、返回后使用栈变量、全局数组越界、重复释放、内存泄漏，以及有符号整数溢出、移位过大、除以零、解引用空指针。
 - `cmake/platform/linux.cmake` 里的登记：缓存变量 `COMFYSTUDY_CANARIES`（开了 sanitizer 就默认打开），每种错误一个测试 `canary.<名字>`，带标签 `canary`。只开 `address` 登记 7 个，只开 `undefined` 登记 4 个。
 - `linux-asan` 测试预设里的环境变量：`UBSAN_OPTIONS=print_stacktrace=1`（UBSan 的报告带调用栈）和 `ASAN_OPTIONS=detect_leaks=1`（显式打开泄漏检测）。
-- `linux-asan` 现在是 53 个测试（42 个原有，11 个金丝雀），全部通过；`linux-debug` 和 `linux-release` 仍是 42 个，没有金丝雀。
+- `linux-asan` 现在是 54 个测试（43 个原有，11 个金丝雀），金丝雀全部通过，`gpu_probe` 仍然失败（platform-1.5 修好）；`linux-debug` 和 `linux-release` 仍是 43 个，没有金丝雀。
 - 怎么读 sanitizer 的三种报告：AddressSanitizer、UndefinedBehaviorSanitizer 和 LeakSanitizer。
 - 一次真实的演示：一个有 bug 的 GoogleTest 测试，在 `linux-debug` 下悄悄通过，在 `linux-asan` 下失败并给出完整的报告。
 
@@ -27,7 +27,7 @@ ctest --preset linux-asan -N
 ```
 
 ```text
-Total Tests: 42
+Total Tests: 43
 ```
 
 这是改动之前 `linux-asan` 的测试数，全部通过，但没有任何一个能证明 sanitizer 在工作。加上金丝雀之后，在一个不带 sanitizer 的构建目录里手动打开它们：
@@ -63,7 +63,10 @@ ctest --preset linux-asan -L canary
 ```
 
 ```text
-100% tests passed out of 53
+98% tests passed, 1 tests failed out of 54
+
+The following tests FAILED:
+	 54 - gpu_probe (Failed)                                gpu
 ```
 
 ```text
@@ -81,7 +84,7 @@ ctest --preset linux-asan -L canary
 100% tests passed out of 11
 ```
 
-53 个全部通过，其中 11 个金丝雀的通过，意味着 11 种错误都被 sanitizer 抓到了。以上是 2026-11-25 在 Debian sid 的实体机上的结果。
+54 个里 53 个通过（失败的是 `gpu_probe`），其中 11 个金丝雀都通过，意味着 11 种错误都被 sanitizer 抓到了。以上是 2026-11-25 在 Debian sid 的实体机上的结果。
 
 ## 2. 背景与概念
 
@@ -213,6 +216,8 @@ vcpkg 构建的库（libcurl、OpenSSL、spdlog 等）是用 platform-1.2 的三
 4. 分支的 `README.md`：加上本章，更新构建与运行。
 
 没有改产品代码，也没有改已有的测试；顶层 `CMakeLists.txt`、`tests/CMakeLists.txt` 和 Windows 的文件都没有动。
+
+**涉及的模块：** 没有。本章只改脚本和构建文件，不动 `src/` 里的模块。
 
 ## 4. 关键代码讲解
 
@@ -407,8 +412,8 @@ ctest --test-dir build/linux-ubsan -L canary
 
 ## 6. 验证
 
-- `ctest --preset linux-asan`：53 个测试全部通过（42 个原有，11 个金丝雀）；构建 0 个警告，包括金丝雀。
-- 数量：`linux-debug`、`linux-release` 仍是 42 个，没有金丝雀；只开 UBSan 的构建登记 4 个金丝雀，全部通过。
+- `ctest --preset linux-asan`：54 个测试，53 个通过（43 个原有，11 个金丝雀；失败的是 `gpu_probe`，platform-1.5 修好）；构建 0 个警告，包括金丝雀。
+- 数量：`linux-debug`、`linux-release` 仍是 43 个，没有金丝雀；只开 UBSan 的构建登记 4 个金丝雀，全部通过。
 - 改动检验（四个）：
   - 在没有 sanitizer 的构建里手动打开金丝雀（`-DCOMFYSTUDY_CANARIES=ON`）：11 个全部失败（见“先看效果”）。
   - 泄漏检测被环境变量关掉：直接运行（不通过预设）`ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/linux-asan -R "^canary.leak$"`，失败，找不到 `LeakSanitizer` 的报告；同样的 shell 设置，通过预设运行，测试通过，因为预设里设了 `detect_leaks=1`。
@@ -420,7 +425,7 @@ ctest --test-dir build/linux-ubsan -L canary
   - 没有在容器里验证泄漏检测（容器里可能需要额外的权限，见第 8 节），留给 platform-1.6。
   - 只用了 GCC 16，`stack-use-after-return` 在这个版本下不需要任何选项就能抓到；别的版本的默认值我没有验证。
   - 没有试 ThreadSanitizer 和 MemorySanitizer（见练习）。
-  - 没有在产品代码里发现任何 sanitizer 报告的问题，42 个原有测试一直通过。
+  - 没有在产品代码里发现任何 sanitizer 报告的问题，原有的 GoogleTest 测试一直通过。
 
 ## 7. 技术资料
 
