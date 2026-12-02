@@ -14,7 +14,7 @@
 
 ## 3. 本章改动
 
-待写。（列出相对上一 tag 新增/修改的文件，并给出 `git diff 上一个 tag chapter-N.M-slug --stat` 命令。）
+待写。（列出相对上一 tag 新增/修改的文件，并给出 `git diff 上一个 tag chapter-N.M-slug --stat -M` 命令。列表之后写“**涉及的模块：**”和一张两列的表：每个涉及的模块一行，写这一章在它里面新增或修改了什么，格式参照 1.1。模块总表见 [0.7](../phase-00-toolchain/0.7-modules.md)。）
 
 ## 4. 关键代码讲解
 
